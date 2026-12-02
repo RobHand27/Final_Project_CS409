@@ -11,6 +11,8 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app: Express = express();
 
+app.use(express.json());
+
 app.get('/', (req: Request, res: Response) => {
     res.send('Hello World!');
 });
