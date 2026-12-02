@@ -17,6 +17,20 @@ app.get('/', (req: Request, res: Response) => {
     res.send('Hello World!');
 });
 
+app.use('/auth', authRouter);
+
+// Catch-all error handler (Express 5 forwards rejected async handlers here)
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err);
+    const status = (err as { status?: number }).status;
+    if (status === 400) {
+        res.status(400).json({ error: 'Malformed request body' });
+        return;
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+});
+
 async function main(uri: string): Promise<void> {
     // Connect to the database first; only start accepting requests once it succeeds
     await mongoose.connect(uri);
