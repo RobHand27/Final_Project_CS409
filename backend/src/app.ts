@@ -1,7 +1,9 @@
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 dotenv.config();
+import authRouter from './routes/auth.ts';
+import { verifyEmailTransport } from './services/email.ts';
 // Start database instance first before running app
 
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -35,6 +37,9 @@ async function main(uri: string): Promise<void> {
     // Connect to the database first; only start accepting requests once it succeeds
     await mongoose.connect(uri);
     console.log('MongoDB connected');
+
+    // Logs whether SMTP credentials work; doesn't block startup if they don't
+    await verifyEmailTransport();
 
     app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
 }
