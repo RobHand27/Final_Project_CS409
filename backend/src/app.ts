@@ -1,0 +1,29 @@
+import express, { type Express, type Request, type Response } from 'express';
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+dotenv.config();
+// Start database instance first before running app
+
+const MONGODB_URI = process.env.MONGODB_URI;
+if (MONGODB_URI === undefined) throw new Error(".env variable `MONGODB_URI` not set");
+
+const PORT = Number(process.env.PORT) || 3000;
+
+const app: Express = express();
+
+app.get('/', (req: Request, res: Response) => {
+    res.send('Hello World!');
+});
+
+async function main(uri: string): Promise<void> {
+    // Connect to the database first; only start accepting requests once it succeeds
+    await mongoose.connect(uri);
+    console.log('MongoDB connected');
+
+    app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
+}
+
+main(MONGODB_URI).catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+});

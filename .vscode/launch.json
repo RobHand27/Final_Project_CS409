@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug backend",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/backend/src/app.ts",
+            "cwd": "${workspaceFolder}/backend",
+            "runtimeArgs": [
+                "--import",
+                "tsx"
+            ],
+            "console": "integratedTerminal",
+            "skipFiles": [
+                "<node_internals>/**"
+            ]
+        }
+    ]
+}
