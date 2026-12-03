@@ -5,6 +5,8 @@ Every Canvas, PrairieLearn and Gradescope due date, on one calendar, with a stud
 - `backend/`: Express 5 + Mongoose API (accounts and sessions, courses, assignments, the Canvas connection, PrairieLearn/Gradescope imports, study plans)
 - `frontend/`: Vite + React 19 + TypeScript, React Router, TanStack Query, React-Bootstrap
 
+Open [`frontend/index.html`](./frontend/index.html) in a browser to run the prototype. Keep `styles.css` and `script.js` alongside it in the `frontend` folder.
+
 ## Requirements
 - Node v26 (LTS)
 
