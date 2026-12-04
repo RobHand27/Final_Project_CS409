@@ -17,13 +17,16 @@ export function ConnectionsPage() {
       <main className="page-body">
         <section aria-labelledby="platforms-title">
           <h2 className="h4" id="platforms-title">
-            Canvas
+            Where your assignments come from
           </h2>
-          <p className="text-body-secondary">Duely reads assignment names, due dates and descriptions. It never submits or changes anything.</p>
+          <p className="text-body-secondary">
+            Duely reads assignment names and due dates. It never submits or changes anything. Canvas stays up to date by itself; PrairieLearn and
+            Gradescope are imported from your browser whenever you choose.
+          </p>
           {flow.connections.isPending ? (
             <FullPageSpinner label="Loading your connection…" />
           ) : flow.connections.isError ? (
-            <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your Canvas connection" />
+            <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your connections" />
           ) : (
             <div className="platform-grid">
               {CONNECTABLE_PLATFORMS.map((p) => (

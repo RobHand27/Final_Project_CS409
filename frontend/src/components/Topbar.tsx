@@ -69,13 +69,13 @@ function HelpButton() {
         <Modal.Body>
           <ul className="help-list">
             <li>
-              Each course has a <strong>color</strong>. Every item comes from your Canvas calendar feed.
+              Each course has a <strong>color</strong>. Every item comes from a site you connected (Canvas, PrairieLearn or Gradescope).
             </li>
             <li>
               <strong>Late</strong> items are red and marked “late”. <s>Completed</s> items are crossed out.
             </li>
             <li>Dashed boxes with ✎ are study time you planned, not due dates.</li>
-            <li>Click any item to see details, change the time estimate, or open it on Canvas.</li>
+            <li>Click any item to see details, change the time estimate, or open it on its site.</li>
             <li>Use the sidebar checkboxes to hide courses. Press Esc to close panels and dialogs.</li>
             <li>Duely only reads assignment names, due dates and descriptions. It never submits anything.</li>
           </ul>

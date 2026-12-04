@@ -1,10 +1,28 @@
 import mongoose, { type InferSchemaType } from 'mongoose';
 
-/** Where assignments come from. Duely only reads Canvas (through its calendar feed). */
-export const PLATFORMS = ['canvas'] as const;
+/** Platforms the server reads itself, from a private calendar feed link (Canvas). */
+export const FEED_PLATFORMS = ['canvas'] as const;
+/**
+ * Platforms with no API or feed we can use. The student's own browser reads them while signed in
+ * (the Duely import script) and posts the result to `POST /api/connections/:platform/import`.
+ */
+export const IMPORT_PLATFORMS = ['prairielearn', 'gradescope'] as const;
+
+/** Where assignments come from. */
+export const PLATFORMS = [...FEED_PLATFORMS, ...IMPORT_PLATFORMS] as const;
 export const CONNECTABLE_PLATFORMS = PLATFORMS;
 export type PlatformId = (typeof PLATFORMS)[number];
 export type ConnectablePlatformId = (typeof CONNECTABLE_PLATFORMS)[number];
+export type FeedPlatformId = (typeof FEED_PLATFORMS)[number];
+export type ImportPlatformId = (typeof IMPORT_PLATFORMS)[number];
+
+export function isFeedPlatform(value: unknown): value is FeedPlatformId {
+    return typeof value === 'string' && (FEED_PLATFORMS as readonly string[]).includes(value);
+}
+
+export function isImportPlatform(value: unknown): value is ImportPlatformId {
+    return typeof value === 'string' && (IMPORT_PLATFORMS as readonly string[]).includes(value);
+}
 
 export const ASSIGNMENT_KINDS = ['assignment', 'exam', 'deadline'] as const;
 export type AssignmentKind = (typeof ASSIGNMENT_KINDS)[number];

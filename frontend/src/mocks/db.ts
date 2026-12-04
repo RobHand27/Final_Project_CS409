@@ -1,5 +1,5 @@
 import { addDays, set, startOfDay } from 'date-fns';
-import type { Assignment, ConnectablePlatformId, Connection, Course, PlannedBlock, PlatformId } from '../api/types';
+import type { Assignment, ConnectablePlatformId, Connection, Course, FeedPlatformId, ImportPayload, ImportPlatformId, PlannedBlock, PlatformId } from '../api/types';
 
 /**
  * In-browser stand-in for the parts of the backend that don't exist yet.
@@ -17,7 +17,7 @@ export const COURSES: Course[] = [
 interface Seed {
   id: string;
   courseId: string;
-  platform: ConnectablePlatformId;
+  platform: FeedPlatformId;
   title: string;
   description: string;
   dayOffset: number;
@@ -38,7 +38,7 @@ const SEEDS: Seed[] = [
   { id: 'cs409-final-demo', courseId: 'cs409', platform: 'canvas', title: 'Final Project: Demo', description: 'Present your final project to course staff.', dayOffset: 28, time: [14, 0], estimateHours: 2 },
 ];
 
-const URL_BASES: Record<ConnectablePlatformId, string> = {
+const URL_BASES: Record<FeedPlatformId, string> = {
   canvas: 'https://canvas.illinois.edu/courses/61234/assignments/',
 };
 
@@ -63,14 +63,20 @@ function seedAssignments(): Assignment[] {
 
 /* ---------------- persisted state ---------------- */
 
+interface ImportedData {
+  courses: Course[];
+  assignments: Assignment[];
+}
+
 interface State {
   connections: Partial<Record<ConnectablePlatformId, string>>; // platform -> connectedAt
+  imports: Partial<Record<ImportPlatformId, ImportedData>>; // what the browser import script sent
   overrides: Record<string, Partial<Pick<Assignment, 'status' | 'estimateHours'>>>;
   planBlocks: PlannedBlock[];
   syncedAt: string | null;
 }
 
-const EMPTY: State = { connections: {}, overrides: {}, planBlocks: [], syncedAt: null };
+const EMPTY: State = { connections: {}, imports: {}, overrides: {}, planBlocks: [], syncedAt: null };
 
 function load(): State {
   try {
@@ -92,12 +98,23 @@ export function resetMockDb(): void {
   save();
 }
 
+const IMPORT_COLORS = ['#3b6fd8', '#2e8b57', '#b8336a', '#0f8b8d', '#a6761d', '#5b6b7d'];
+
+/** Seed assignments plus whatever was imported from PrairieLearn / Gradescope. */
+function allAssignments(): Assignment[] {
+  return [...seedAssignments(), ...Object.values(state.imports).flatMap((d) => d?.assignments ?? [])];
+}
+
+function allCourses(): Course[] {
+  return [...COURSES, ...Object.values(state.imports).flatMap((d) => d?.courses ?? [])];
+}
+
 export const db = {
   connections(): Connection[] {
-    const all = seedAssignments();
+    const all = allAssignments();
     return (Object.entries(state.connections) as [ConnectablePlatformId, string][]).map(([platform, connectedAt]) => {
       const items = all.filter((a) => a.platform === platform);
-      const courses = COURSES.filter((c) => items.some((a) => a.courseId === c.id)).map((c) => ({
+      const courses = allCourses().filter((c) => items.some((a) => a.courseId === c.id)).map((c) => ({
         courseId: c.id,
         code: c.code,
         count: items.filter((a) => a.courseId === c.id).length,
@@ -113,6 +130,34 @@ export const db = {
     return db.connections().find((c) => c.platform === platform)!;
   },
 
+  /** Stands in for the backend's import endpoint: keeps what the import script sent and connects the platform. */
+  importData(platform: ImportPlatformId, payload: ImportPayload): Connection | null {
+    const courses: Course[] = payload.courses.map((c, i) => ({
+      id: `${platform}-${c.key}`,
+      code: c.code,
+      title: c.title || c.code,
+      color: IMPORT_COLORS[i % IMPORT_COLORS.length],
+    }));
+    const ids = new Set(courses.map((c) => c.id));
+    const assignments: Assignment[] = payload.items
+      .filter((item) => ids.has(`${platform}-${item.courseKey}`) && !Number.isNaN(Date.parse(item.dueAt)))
+      .map((item) => ({
+        id: `${platform}-${item.externalId}`,
+        courseId: `${platform}-${item.courseKey}`,
+        platform,
+        kind: 'assignment',
+        title: item.title,
+        description: item.description ?? '',
+        dueAt: new Date(item.dueAt).toISOString(),
+        url: item.url ?? null,
+        estimateHours: 1,
+        status: item.submitted ? 'done' : 'todo',
+      }));
+    if (assignments.length === 0) return null;
+    state.imports[platform] = { courses, assignments };
+    return db.connect(platform);
+  },
+
   disconnect(platform: ConnectablePlatformId): void {
     delete state.connections[platform];
     save();
@@ -121,7 +166,7 @@ export const db = {
   /** Assignments from connected platforms, with the user's edits applied. */
   assignments(): Assignment[] {
     const connected = new Set<PlatformId>(Object.keys(state.connections) as ConnectablePlatformId[]);
-    return seedAssignments().filter((a) => connected.has(a.platform)).map((a) => ({
+    return allAssignments().filter((a) => connected.has(a.platform)).map((a) => ({
       ...a,
       ...state.overrides[a.id],
     }));
@@ -137,7 +182,7 @@ export const db = {
 
   courses(): Course[] {
     const used = new Set(db.assignments().map((a) => a.courseId));
-    return COURSES.filter((c) => used.has(c.id));
+    return allCourses().filter((c) => used.has(c.id));
   },
 
   planBlocks(): PlannedBlock[] {

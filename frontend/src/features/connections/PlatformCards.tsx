@@ -1,6 +1,6 @@
 import { Button, Spinner } from 'react-bootstrap';
 import type { ConnectablePlatformId, Connection } from '../../api/types';
-import { PLATFORMS } from '../../lib/platforms';
+import { isImportPlatform, PLATFORMS } from '../../lib/platforms';
 
 export function PlatformCard({
   platform,
@@ -17,6 +17,7 @@ export function PlatformCard({
 }) {
   const info = PLATFORMS[platform];
   const headingId = `platform-${platform}-name`;
+  const imported = isImportPlatform(platform);
 
   return (
     <article className={`platform-card ${connection ? 'is-connected' : ''}`} aria-labelledby={headingId}>
@@ -34,13 +35,15 @@ export function PlatformCard({
       <p className="platform-card-text">
         {connection ? (
           <>
-            Syncing <strong>{connection.total} assignments</strong>
+            {imported ? 'Imported' : 'Syncing'} <strong>{connection.total} assignments</strong>
             {connection.courses.length > 0 && <> from {connection.courses.map((c) => c.code).join(', ')}</>}.
           </>
         ) : (
-          <>
-            Paste your Canvas calendar feed link. Assignment names, due dates and descriptions. Read-only.
-          </>
+          imported ? (
+            <>Import your due dates from {info.name} with a small browser script while you’re signed in. Names and due dates only. Read-only.</>
+          ) : (
+            <>Paste your Canvas calendar feed link. Assignment names, due dates and descriptions. Read-only.</>
+          )
         )}
       </p>
       <div className="platform-card-foot">
@@ -49,9 +52,16 @@ export function PlatformCard({
             <span className="status-pill status-connected">
               ✓ Connected
             </span>
-            <Button variant="outline-dark" size="sm" onClick={onDisconnect} aria-label={`Disconnect ${info.name}`}>
-              Disconnect
-            </Button>
+            <span className="d-flex gap-2">
+              {imported && (
+                <Button size="sm" onClick={onConnect} disabled={pending} aria-label={`Import ${info.name} again`}>
+                  Import again
+                </Button>
+              )}
+              <Button variant="outline-dark" size="sm" onClick={onDisconnect} aria-label={`Disconnect ${info.name}`}>
+                Disconnect
+              </Button>
+            </span>
           </>
         ) : (
           <>
@@ -60,7 +70,7 @@ export function PlatformCard({
             </span>
             <Button size="sm" onClick={onConnect} disabled={pending}>
               {pending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
-              Connect {info.name}
+              {imported ? 'Import from' : 'Connect'} {info.name}
             </Button>
           </>
         )}

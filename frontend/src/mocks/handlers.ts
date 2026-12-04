@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
-import type { Assignment, ConnectablePlatformId, PlanSettings, PlannedBlock } from '../api/types';
+import type { Assignment, ConnectablePlatformId, ImportPayload, PlanSettings, PlannedBlock } from '../api/types';
 import { suggestPlan } from '../lib/planner';
-import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl } from '../lib/platforms';
+import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl, isImportPlatform } from '../lib/platforms';
 import { db } from './db';
 
 const isPlatform = (p: unknown): p is ConnectablePlatformId =>
@@ -41,6 +41,9 @@ export const domainHandlers: HttpHandler[] = [
   http.post('/api/connections/:platform', async ({ params, request }) => {
     const { platform } = params;
     if (!isPlatform(platform)) return HttpResponse.json({ error: 'Unknown platform' }, { status: 404 });
+    if (isImportPlatform(platform)) {
+      return HttpResponse.json({ error: 'This platform is connected by importing from its website, not with a link.' }, { status: 400 });
+    }
     const body = (await request.json().catch(() => ({}))) as { feedUrl?: unknown };
     if (typeof body.feedUrl !== 'string' || !isCanvasFeedUrl(body.feedUrl)) {
       return HttpResponse.json({ error: 'That doesn’t look like a Canvas calendar feed link.' }, { status: 400 });
@@ -51,6 +54,19 @@ export const domainHandlers: HttpHandler[] = [
       return HttpResponse.json({ error: 'Canvas did not respond (simulated by the mock API)' }, { status: 502 });
     }
     return HttpResponse.json({ connection: db.connect(platform) });
+  }),
+
+  http.post('/api/connections/:platform/import', async ({ params, request }) => {
+    const { platform } = params;
+    if (!isPlatform(platform) || !isImportPlatform(platform)) return HttpResponse.json({ error: 'Unknown platform' }, { status: 404 });
+    const body = (await request.json().catch(() => null)) as Partial<ImportPayload> | null;
+    if (!body || !Array.isArray(body.courses) || !Array.isArray(body.items)) {
+      return HttpResponse.json({ error: 'That import doesn’t look right. Run the Duely import script again.' }, { status: 400 });
+    }
+    await delay(600);
+    const connection = db.importData(platform, body as ImportPayload);
+    if (!connection) return HttpResponse.json({ error: 'No assignments with due dates were found. Open your course page and run the import again.' }, { status: 400 });
+    return HttpResponse.json({ connection });
   }),
 
   http.delete('/api/connections/:platform', async ({ params }) => {

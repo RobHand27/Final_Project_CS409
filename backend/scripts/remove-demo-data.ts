@@ -1,12 +1,13 @@
-// Removes data left over from the platforms Duely no longer supports (the PrairieLearn and
-// Gradescope demo imports, syllabus dates and syllabi). Canvas data and accounts are kept.
+// Removes data left over from the old demo imports (fake PrairieLearn and Gradescope assignments),
+// syllabus dates and syllabi. Canvas data, real PrairieLearn/Gradescope imports (their ids start with
+// "import:") and accounts are kept.
 // Safe to run more than once. Uses the same database as the app (MONGODB_URI or the local one).
 // Usage: npm run cleanup:demo
 import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 import mongoose, { type Types } from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../src/db.ts';
-import { Assignment, PLATFORMS } from '../src/models/Assignment.ts';
+import { Assignment, IMPORT_PLATFORMS, PLATFORMS } from '../src/models/Assignment.ts';
 import { Connection } from '../src/models/Connection.ts';
 import { Course } from '../src/models/Course.ts';
 import { PlanBlock } from '../src/models/PlanBlock.ts';
@@ -15,8 +16,10 @@ async function main(): Promise<void> {
     await connectDatabase();
     try {
         const unsupported = { platform: { $nin: [...PLATFORMS] } };
+        // Old demo rows for PrairieLearn/Gradescope share a platform name with real imports, but not their id format
+        const demoImports = { platform: { $in: [...IMPORT_PLATFORMS] }, externalId: { $not: /^import:/ } };
         const connections = await Connection.deleteMany(unsupported);
-        const assignments = await Assignment.deleteMany(unsupported);
+        const assignments = await Assignment.deleteMany({ $or: [unsupported, demoImports] });
 
         const assignmentIds = (await Assignment.find().select('_id').lean()).map((a) => a._id);
         const planBlocks = await PlanBlock.deleteMany({ assignmentId: { $nin: assignmentIds } });

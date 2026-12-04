@@ -6,9 +6,25 @@ export interface User {
   name: string;
 }
 
-/** Where assignments come from. Duely only reads Canvas (through its calendar feed). */
-export type PlatformId = 'canvas';
+/** Where assignments come from. Canvas is read from its calendar feed; the others are imported from the student's browser. */
+export type FeedPlatformId = 'canvas';
+export type ImportPlatformId = 'prairielearn' | 'gradescope';
+export type PlatformId = FeedPlatformId | ImportPlatformId;
 export type ConnectablePlatformId = PlatformId;
+
+/** What the import script sends: assignments the student's browser read from PrairieLearn or Gradescope. */
+export interface ImportPayload {
+  courses: { key: string; code: string; title: string }[];
+  items: {
+    externalId: string;
+    courseKey: string;
+    title: string;
+    dueAt: string;
+    url?: string | null;
+    description?: string;
+    submitted?: boolean;
+  }[];
+}
 
 export interface Course {
   id: string;

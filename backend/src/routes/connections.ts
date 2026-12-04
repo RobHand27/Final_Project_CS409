@@ -1,9 +1,10 @@
 import { Router, type Request, type Response } from 'express';
-import { Assignment, isConnectablePlatform, type ConnectablePlatformId } from '../models/Assignment.ts';
+import { Assignment, isConnectablePlatform, isFeedPlatform, isImportPlatform, type ConnectablePlatformId } from '../models/Assignment.ts';
 import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { User } from '../models/User.ts';
 import { FeedError, normalizeCanvasFeedUrl } from '../services/canvasFeed.ts';
+import { ImportError, parseBrowserImport } from '../services/browserImport.ts';
 import { fetchPlatformData, importPlatform, saveImport, supportedConnections } from '../services/sync.ts';
 
 const router = Router();
@@ -37,6 +38,10 @@ router.post('/connections/:platform', async (req: Request, res: Response) => {
     const platform = req.params.platform;
     if (!isConnectablePlatform(platform)) {
         res.status(404).json({ error: 'Unknown platform' });
+        return;
+    }
+    if (!isFeedPlatform(platform)) {
+        res.status(400).json({ error: 'This platform is connected by importing from its website, not with a link.' });
         return;
     }
 
@@ -78,6 +83,43 @@ router.post('/connections/:platform', async (req: Request, res: Response) => {
     res.json({ connection: await connectionJson(userId, platform, connection.connectedAt) });
 });
 
+// POST /api/connections/:platform/import { courses, items }: connects PrairieLearn or Gradescope with
+// assignments the student's own browser read from the site (see frontend/public/duely-import.user.js).
+// Safe to repeat: items are matched by their ids, and the student's status and estimates are kept.
+router.post('/connections/:platform/import', async (req: Request, res: Response) => {
+    const userId = req.userId!;
+    const platform = req.params.platform;
+    if (!isImportPlatform(platform)) {
+        res.status(404).json({ error: 'Unknown platform' });
+        return;
+    }
+
+    // Reconnecting keeps the original connection date, as with Canvas
+    const existing = await Connection.findOne({ userId, platform }).select('connectedAt').lean();
+    const connectedAt = existing?.connectedAt ?? new Date();
+
+    let data;
+    try {
+        data = parseBrowserImport(platform, req.body, connectedAt);
+    } catch (err) {
+        if (err instanceof ImportError) {
+            res.status(400).json({ error: err.message });
+            return;
+        }
+        throw err;
+    }
+
+    const connection = await Connection.findOneAndUpdate(
+        { userId, platform },
+        { $setOnInsert: { connectedAt } },
+        { upsert: true, returnDocument: 'after' },
+    ).lean();
+    await saveImport(userId, platform, data);
+    await User.updateOne({ _id: userId }, { $set: { syncedAt: new Date() } });
+
+    res.json({ connection: await connectionJson(userId, platform, connection.connectedAt) });
+});
+
 // DELETE /api/connections/:platform: hides the platform's assignments (they come back on reconnect)
 router.delete('/connections/:platform', async (req: Request, res: Response) => {
     const platform = req.params.platform;
@@ -95,14 +137,16 @@ router.get('/sync', async (req: Request, res: Response) => {
     res.json({ syncedAt: user?.syncedAt?.toISOString() ?? null });
 });
 
-// POST /api/sync: re-imports every connected platform. A platform that can't be read (e.g. an
+// POST /api/sync: re-reads every connected feed platform (Canvas). A platform that can't be read (e.g. an
 // expired Canvas feed link) is skipped and logged, so it doesn't block the others.
 router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const connections = await supportedConnections(userId).select('+feedUrl').lean();
     for (const c of connections) {
+        // Browser-import platforms can't be re-read from the server; they update when the student imports again
+        if (!isFeedPlatform(c.platform)) continue;
         try {
-            await importPlatform(userId, c);
+            await importPlatform(userId, { ...c, platform: c.platform });
         } catch (err) {
             if (!(err instanceof FeedError)) throw err;
             console.warn(`Sync: skipped ${c.platform} for user ${userId}: ${err.message}`);

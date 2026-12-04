@@ -16,7 +16,8 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app: Express = express();
 
-app.use(express.json());
+// Browser imports (PrairieLearn, Gradescope) can carry a whole term of assignments, more than the 100kb default
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
 app.get('/', (req: Request, res: Response) => {

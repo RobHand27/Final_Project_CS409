@@ -7,7 +7,7 @@ const connectionSchema = new mongoose.Schema(
         userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         platform: { type: String, enum: CONNECTABLE_PLATFORMS, required: true },
         connectedAt: { type: Date, required: true },
-        // Canvas only: the private calendar feed (.ics) link. Contains a secret token, so it is
+        // Canvas (feed platforms) only: the private calendar feed (.ics) link. Contains a secret token, so it is
         // never sent to the client and must be loaded explicitly with `.select('+feedUrl')`.
         feedUrl: { type: String, default: null, select: false },
     },

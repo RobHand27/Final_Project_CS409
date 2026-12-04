@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { domainApi } from '../api/endpoints';
-import type { Assignment, AssignmentStatus, ConnectablePlatformId, PlannedBlock } from '../api/types';
+import type { Assignment, AssignmentStatus, ConnectablePlatformId, ImportPayload, ImportPlatformId, PlannedBlock } from '../api/types';
 import { queryKeys } from './keys';
 
 export const useCourses = () => useQuery({ queryKey: queryKeys.courses, queryFn: domainApi.courses });
@@ -46,6 +46,14 @@ export function useConnectPlatform() {
   return useMutation({
     mutationFn: ({ platform, feedUrl }: { platform: ConnectablePlatformId; feedUrl?: string }) =>
       domainApi.connect(platform, feedUrl === undefined ? undefined : { feedUrl }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useImportPlatform() {
+  const invalidate = useInvalidateCalendarData();
+  return useMutation({
+    mutationFn: ({ platform, payload }: { platform: ImportPlatformId; payload: ImportPayload }) => domainApi.importData(platform, payload),
     onSuccess: invalidate,
   });
 }

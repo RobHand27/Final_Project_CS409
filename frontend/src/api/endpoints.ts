@@ -5,6 +5,8 @@ import type {
   Connection,
   ConnectablePlatformId,
   Course,
+  ImportPayload,
+  ImportPlatformId,
   PlanSettings,
   PlanSuggestion,
   PlannedBlock,
@@ -38,6 +40,9 @@ export const domainApi = {
   /** Canvas needs `feedUrl`, the student's Canvas calendar feed link. */
   connect: (platform: ConnectablePlatformId, body?: { feedUrl: string }) =>
     api.post<ConnectResult>(`/connections/${platform}`, body),
+  /** PrairieLearn and Gradescope: saves assignments the student's browser read from the site. */
+  importData: (platform: ImportPlatformId, payload: ImportPayload) =>
+    api.post<ConnectResult>(`/connections/${platform}/import`, payload),
   disconnect: (platform: ConnectablePlatformId) => api.delete(`/connections/${platform}`),
 
   syncState: () => api.get<SyncState>('/sync'),

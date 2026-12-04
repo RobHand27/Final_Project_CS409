@@ -1,22 +1,25 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
-import type { ConnectablePlatformId, Connection } from '../../api/types';
+import type { ConnectablePlatformId, Connection, ImportPlatformId } from '../../api/types';
 import { errorMessage } from '../../api/client';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useToast } from '../../components/ToastProvider';
-import { CANVAS_FEED_PLACEHOLDER, isCanvasFeedUrl, PLATFORMS } from '../../lib/platforms';
+import { CANVAS_FEED_PLACEHOLDER, isCanvasFeedUrl, isImportPlatform, PLATFORMS } from '../../lib/platforms';
 import { useConnectPlatform, useConnections, useDisconnectPlatform } from '../../queries/domain';
+import { ImportModal } from './ImportModal';
 
 type Flow =
   | { stage: 'consent'; platform: ConnectablePlatformId }
+  | { stage: 'import'; platform: ImportPlatformId }
   | { stage: 'result'; platform: ConnectablePlatformId; connection: Connection }
   | { stage: 'error'; platform: ConnectablePlatformId; message: string };
 
 const MOCKED = import.meta.env.VITE_USE_MOCKS === 'true';
 
 /**
- * Paste the Canvas calendar feed link → connect → result / error, plus disconnect confirmation.
- * Render `modals` once.
+ * Canvas: paste the calendar feed link → connect → result / error.
+ * PrairieLearn and Gradescope: open the site and import with the browser script (ImportModal) → result.
+ * Plus disconnect confirmation. Render `modals` once.
  */
 export function useConnectFlow() {
   const connections = useConnections();
@@ -62,6 +65,14 @@ export function useConnectFlow() {
 
   const modals = (
     <>
+      {flow?.stage === 'import' && (
+        <ImportModal
+          platform={flow.platform}
+          onClose={close}
+          onImported={(connection) => setFlow({ stage: 'result', platform: flow.platform, connection })}
+        />
+      )}
+
       <Modal show={flow?.stage === 'consent'} onHide={close} backdrop={connect.isPending ? 'static' : true} keyboard={!connect.isPending} centered>
         <Modal.Header closeButton={!connect.isPending}>
           <Modal.Title as="h2" className="h5">
@@ -151,7 +162,11 @@ export function useConnectFlow() {
                 </li>
               ))}
             </ul>
-            <p className="small text-body-secondary mb-0">They are on your calendar now and will refresh automatically.</p>
+            <p className="small text-body-secondary mb-0">
+              {isImportPlatform(flow.platform)
+                ? 'They are on your calendar now. Import again to pick up new assignments.'
+                : 'They are on your calendar now and will refresh automatically.'}
+            </p>
           </Modal.Body>
         )}
         <Modal.Footer>
@@ -206,7 +221,7 @@ export function useConnectFlow() {
     start: (platform: ConnectablePlatformId) => {
       setFeedUrl('');
       setFeedTouched(false);
-      setFlow({ stage: 'consent', platform });
+      setFlow(isImportPlatform(platform) ? { stage: 'import', platform } : { stage: 'consent', platform });
     },
     requestDisconnect: setToDisconnect,
     pendingPlatform,
