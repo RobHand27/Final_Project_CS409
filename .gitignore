@@ -1,2 +1,21 @@
 # Don't upload user's assignments
 canvas_assignments.csv
+
+# macOS
+.DS_Store
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build & cache outputs
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+.tanstack/
+.vite/
