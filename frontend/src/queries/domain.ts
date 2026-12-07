@@ -47,7 +47,8 @@ export function useUpdateAssignment() {
 export function useConnectPlatform() {
   const invalidate = useInvalidateCalendarData();
   return useMutation({
-    mutationFn: (platform: ConnectablePlatformId) => domainApi.connect(platform),
+    mutationFn: ({ platform, feedUrl }: { platform: ConnectablePlatformId; feedUrl?: string }) =>
+      domainApi.connect(platform, feedUrl === undefined ? undefined : { feedUrl }),
     onSuccess: invalidate,
   });
 }

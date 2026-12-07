@@ -2,16 +2,31 @@ import { Assignment, type ConnectablePlatformId, type PlatformId } from '../mode
 import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { Syllabus } from '../models/Syllabus.ts';
-import { fetchPlatform } from './demoProvider.ts';
+import { fetchCanvasFeed, FeedError } from './canvasFeed.ts';
+import { fetchPlatform, type PlatformData } from './demoProvider.ts';
+
+/** What the importer needs to know about a connection. `feedUrl` is required for Canvas. */
+export interface ImportSource {
+    platform: ConnectablePlatformId;
+    connectedAt: Date;
+    feedUrl?: string | null;
+}
+
+/** Reads a platform's current data: Canvas from its calendar feed, the rest from the demo provider. */
+export async function fetchPlatformData({ platform, connectedAt, feedUrl }: ImportSource): Promise<PlatformData> {
+    if (platform === 'canvas') {
+        if (!feedUrl) throw new FeedError('Canvas needs its calendar feed link. Disconnect and connect Canvas again.');
+        return fetchCanvasFeed(feedUrl, connectedAt);
+    }
+    return fetchPlatform(platform, connectedAt);
+}
 
 /**
- * Pulls a platform's courses, syllabi and assignments into the user's data.
+ * Saves a platform's courses, syllabi and assignments into the user's data.
  * Matches existing records by their platform ids, so it is safe to run again: titles, due dates
  * and links are updated, but the student's status and hour estimates are kept.
  */
-export async function importPlatform(userId: string, platform: ConnectablePlatformId, anchor: Date): Promise<void> {
-    const data = await fetchPlatform(platform, anchor);
-
+export async function saveImport(userId: string, platform: ConnectablePlatformId, data: PlatformData): Promise<void> {
     const courseIds = new Map<string, string>();
     for (const c of data.courses) {
         const course = await Course.findOneAndUpdate(
@@ -43,6 +58,7 @@ export async function importPlatform(userId: string, platform: ConnectablePlatfo
                         kind: 'assignment',
                         title: item.title,
                         description: item.description,
+                        descriptionHtml: item.descriptionHtml ?? null,
                         dueAt: item.dueAt,
                         url: item.url,
                     },
@@ -52,6 +68,11 @@ export async function importPlatform(userId: string, platform: ConnectablePlatfo
             },
         }));
     if (ops.length > 0) await Assignment.bulkWrite(ops);
+}
+
+/** Fetches a connected platform's data and saves it. */
+export async function importPlatform(userId: string, source: ImportSource): Promise<void> {
+    await saveImport(userId, source.platform, await fetchPlatformData(source));
 }
 
 /** Platforms whose assignments the user currently sees: connected platforms plus syllabus imports. */

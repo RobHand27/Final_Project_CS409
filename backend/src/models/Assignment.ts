@@ -22,6 +22,8 @@ const assignmentSchema = new mongoose.Schema(
         kind: { type: String, enum: ASSIGNMENT_KINDS, default: 'assignment' },
         title: { type: String, required: true, trim: true },
         description: { type: String, default: '' },
+        // The description as the platform's HTML (Canvas), unsanitized: the frontend sanitizes it before rendering
+        descriptionHtml: { type: String, default: null },
         dueAt: { type: Date, required: true },
         url: { type: String, default: null },
 

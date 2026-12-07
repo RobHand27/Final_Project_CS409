@@ -504,6 +504,8 @@ $muted: #6b6b6b;
 .assignment-chip {
   display: block;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   border: 1.5px solid #444;
   border-left: 5px solid var(--course-color);
@@ -560,10 +562,19 @@ $muted: #6b6b6b;
 .chip-course {
   font-weight: 700;
   white-space: nowrap;
+  // Long course codes shrink and truncate instead of pushing the time and badge out of the chip
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .chip-time {
   color: $muted;
   white-space: nowrap;
+  flex: 0 0 auto;
+}
+.chip-line .platform-badge {
+  flex: 0 0 auto;
 }
 .chip-title {
   display: block;
@@ -856,6 +867,88 @@ $muted: #6b6b6b;
     margin: 0;
   }
 }
+.detail-body {
+  // Long unbroken strings (URLs, file names) wrap instead of running past the panel's padding
+  overflow-wrap: anywhere;
+}
+.plain-description {
+  white-space: pre-line;
+}
+
+// Platform HTML (Canvas assignment descriptions), sanitized by RichDescription
+.rich-text {
+  overflow-wrap: anywhere;
+  > :last-child {
+    margin-bottom: 0;
+  }
+  p,
+  ul,
+  ol,
+  pre,
+  table,
+  blockquote {
+    margin-bottom: 0.75rem;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 1rem 0 0.4rem;
+  }
+  ul,
+  ol {
+    padding-left: 1.4rem;
+  }
+  a {
+    color: $primary;
+  }
+  code {
+    font-size: 0.88em;
+    background: $paper;
+    border-radius: 4px;
+    padding: 0.05rem 0.3rem;
+    color: inherit;
+  }
+  pre {
+    background: $paper;
+    border: 1px solid $line;
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.85rem;
+    overflow-x: auto;
+    overflow-wrap: normal;
+    code {
+      background: none;
+      padding: 0;
+    }
+  }
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  th,
+  td {
+    border: 1px solid $line;
+    padding: 0.3rem 0.5rem;
+  }
+  blockquote {
+    border-left: 3px solid $line;
+    padding-left: 0.75rem;
+    color: $muted;
+  }
+}
 .detail-actions {
   display: grid;
   gap: 0.6rem;
@@ -1096,9 +1189,14 @@ $muted: #6b6b6b;
   padding: 0.5rem;
   margin: 0;
   display: grid;
+  // One column exactly as wide as the day; an `auto` column would grow to fit long course codes
+  // and spill into the next day
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 .plan-block {
+  min-width: 0;
+  overflow-wrap: anywhere;
   border: 1.5px dashed #555;
   border-left: 5px solid var(--course-color);
   border-radius: 8px;
@@ -1114,8 +1212,10 @@ $muted: #6b6b6b;
   display: flex;
   gap: 0.35rem;
   margin-top: 0.4rem;
+  min-width: 0;
   button {
-    width: 30px;
+    flex: 0 1 30px;
+    min-width: 0;
     height: 28px;
     border: 1.5px solid #555;
     border-radius: 6px;
@@ -1127,5 +1227,15 @@ $muted: #6b6b6b;
     &:hover:not(:disabled) {
       background: $paper;
     }
+  }
+}
+
+/* Numbered "find your Canvas calendar feed" steps in the connect modal */
+.feed-steps {
+  padding-left: 1.25rem;
+  margin-bottom: 1rem;
+
+  li + li {
+    margin-top: 0.35rem;
   }
 }

@@ -39,7 +39,9 @@ export const domainApi = {
   calendarNotes: () => api.get<CalendarNote[]>('/calendar-notes'),
 
   connections: () => api.get<Connection[]>('/connections'),
-  connect: (platform: ConnectablePlatformId) => api.post<ConnectResult>(`/connections/${platform}`),
+  /** Canvas needs `feedUrl`, the student's Canvas calendar feed link. */
+  connect: (platform: ConnectablePlatformId, body?: { feedUrl: string }) =>
+    api.post<ConnectResult>(`/connections/${platform}`, body),
   disconnect: (platform: ConnectablePlatformId) => api.delete(`/connections/${platform}`),
 
   syncState: () => api.get<SyncState>('/sync'),

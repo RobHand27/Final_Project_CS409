@@ -3,11 +3,13 @@ import type { AssignmentKind, ConnectablePlatformId } from '../models/Assignment
 import { toDayKey } from '../utils/dates.ts';
 
 /**
- * Stand-in for the homework platforms (Canvas, PrairieLearn, Gradescope) and syllabus scanning,
- * which Duely can't read from yet. It returns the same demo catalogue the frontend mock API used.
+ * Stand-in for the homework platforms Duely can't read from yet (PrairieLearn, Gradescope) and
+ * syllabus scanning. Canvas is read for real from its calendar feed (see canvasFeed.ts).
+ * It returns the same demo catalogue the frontend mock API used.
  * Dates are relative to `anchor` (when the platform was connected), so they stay put afterwards.
  *
- * To add a real integration, return that platform's data from `fetchPlatform` in the same shape.
+ * To add a real integration, return that platform's data in the same shape and route to it from
+ * `fetchPlatformData` in sync.ts, as Canvas does.
  */
 
 export interface ProviderCourse {
@@ -29,8 +31,10 @@ export interface ProviderItem {
     courseKey: string;
     title: string;
     description: string;
+    /** The description as HTML, when the platform provides it (Canvas). Sanitized by the frontend. */
+    descriptionHtml?: string | null;
     dueAt: Date;
-    url: string;
+    url: string | null;
     estimateHours: number;
     done: boolean;
 }
@@ -58,9 +62,7 @@ export interface CalendarNote {
 
 const COURSES: ProviderCourse[] = [
     { key: 'cs225', code: 'CS 225', title: 'Data Structures', color: '#3b6fd8' },
-    { key: 'cs409', code: 'CS 409', title: 'The Art of Web Programming', color: '#c8571b' },
     { key: 'stat400', code: 'STAT 400', title: 'Statistics and Probability I', color: '#2e8b57' },
-    { key: 'phys212', code: 'PHYS 212', title: 'University Physics: Elec & Mag', color: '#8a4fd0' },
 ];
 
 const SYLLABI: ProviderSyllabus[] = [
@@ -68,10 +70,12 @@ const SYLLABI: ProviderSyllabus[] = [
     { key: 'stat400-syllabus', courseKey: 'stat400', fileName: 'STAT400_Syllabus_FA26.pdf', source: 'Canvas' },
 ];
 
+export type DemoPlatformId = Exclude<ConnectablePlatformId, 'canvas'>;
+
 interface Seed {
     id: string;
     courseKey: string;
-    platform: ConnectablePlatformId;
+    platform: DemoPlatformId;
     title: string;
     description: string;
     dayOffset: number;
@@ -81,27 +85,17 @@ interface Seed {
 }
 
 const SEEDS: Seed[] = [
-    { id: 'phys212-hw10', courseKey: 'phys212', platform: 'canvas', title: 'Homework 10', description: 'Gauss’s law and electric potential. 12 problems.', dayOffset: -7, time: [8, 0], estimateHours: 3, done: true },
     { id: 'cs225-hashing', courseKey: 'cs225', platform: 'prairielearn', title: 'Lab: Hashing', description: 'Implement separate chaining and linear probing hash tables.', dayOffset: -6, time: [23, 59], estimateHours: 2, done: true },
     { id: 'stat400-hw9', courseKey: 'stat400', platform: 'gradescope', title: 'Homework 9', description: 'Joint distributions and covariance. Upload a PDF.', dayOffset: -4, time: [17, 0], estimateHours: 3, done: true },
-    { id: 'phys212-cp21', courseKey: 'phys212', platform: 'canvas', title: 'Checkpoint 21', description: 'Short checkpoint on RC circuits.', dayOffset: -1, time: [8, 0], estimateHours: 0.5 },
     { id: 'cs225-heaps', courseKey: 'cs225', platform: 'prairielearn', title: 'Lab: Heaps', description: 'Implement heapifyUp, heapifyDown and buildHeap. Autograded.', dayOffset: 1, time: [23, 59], estimateHours: 2 },
-    { id: 'phys212-pl22', courseKey: 'phys212', platform: 'canvas', title: 'Prelecture 22 + Checkpoint', description: 'Watch the prelecture on magnetic fields, then answer the checkpoint.', dayOffset: 2, time: [8, 0], estimateHours: 1 },
-    { id: 'cs409-mp4', courseKey: 'cs409', platform: 'canvas', title: 'MP 4: REST API', description: 'Build a REST API with Express and MongoDB for users and tasks. Deploy and submit the URL.', dayOffset: 2, time: [23, 59], estimateHours: 4 },
-    { id: 'phys212-lab9', courseKey: 'phys212', platform: 'canvas', title: 'Lab 9 Report', description: 'Write up the magnetic force lab. One page.', dayOffset: 3, time: [17, 0], estimateHours: 1 },
     { id: 'stat400-hw10', courseKey: 'stat400', platform: 'gradescope', title: 'Homework 10', description: 'Sampling distributions and the central limit theorem.', dayOffset: 3, time: [17, 0], estimateHours: 3 },
     { id: 'cs225-mazes', courseKey: 'cs225', platform: 'prairielearn', title: 'MP: Mazes', description: 'Generate and solve mazes using disjoint sets and breadth-first search. Two parts, autograded.', dayOffset: 6, time: [23, 59], estimateHours: 5 },
-    { id: 'phys212-hw11', courseKey: 'phys212', platform: 'canvas', title: 'Homework 11', description: 'Magnetic fields and forces. 10 problems.', dayOffset: 7, time: [8, 0], estimateHours: 3 },
-    { id: 'cs409-final-proto', courseKey: 'cs409', platform: 'canvas', title: 'Final Project: Prototypes', description: 'Submit wireframes and a clickable prototype for your final project.', dayOffset: 7, time: [14, 0], estimateHours: 3 },
     { id: 'cs225-graphs', courseKey: 'cs225', platform: 'prairielearn', title: 'Lab: Graphs', description: 'Graph traversal lab. Autograded.', dayOffset: 8, time: [23, 59], estimateHours: 2 },
     { id: 'stat400-hw11', courseKey: 'stat400', platform: 'gradescope', title: 'Homework 11', description: 'Confidence intervals.', dayOffset: 10, time: [17, 0], estimateHours: 3 },
-    { id: 'phys212-hw12', courseKey: 'phys212', platform: 'canvas', title: 'Homework 12', description: 'Faraday’s law. 10 problems.', dayOffset: 21, time: [8, 0], estimateHours: 3 },
     { id: 'stat400-hw12', courseKey: 'stat400', platform: 'gradescope', title: 'Homework 12', description: 'Hypothesis testing.', dayOffset: 24, time: [17, 0], estimateHours: 3 },
-    { id: 'cs409-final-demo', courseKey: 'cs409', platform: 'canvas', title: 'Final Project: Demo', description: 'Present your final project to course staff.', dayOffset: 28, time: [14, 0], estimateHours: 2 },
 ];
 
-const URL_BASES: Record<ConnectablePlatformId, string> = {
-    canvas: 'https://canvas.illinois.edu/courses/61234/assignments/',
+const URL_BASES: Record<DemoPlatformId, string> = {
     prairielearn: 'https://us.prairielearn.com/pl/course_instance/7781/assessment/',
     gradescope: 'https://www.gradescope.com/courses/98765/assignments/',
 };
@@ -111,7 +105,7 @@ function at(anchor: Date, dayOffset: number, [hours, minutes]: [number, number])
 }
 
 /** Courses, syllabi and assignments the user has on `platform`. */
-export async function fetchPlatform(platform: ConnectablePlatformId, anchor: Date): Promise<PlatformData> {
+export async function fetchPlatform(platform: DemoPlatformId, anchor: Date): Promise<PlatformData> {
     const seeds = SEEDS.filter((s) => s.platform === platform);
     const courseKeys = new Set(seeds.map((s) => s.courseKey));
     return {
