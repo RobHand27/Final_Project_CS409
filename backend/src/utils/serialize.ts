@@ -23,7 +23,6 @@ export interface AssignmentJson {
     url: string | null;
     estimateHours: number;
     status: 'todo' | 'done';
-    source?: { batchId: string; page: number; quote: string };
 }
 
 export interface PlannedBlockJson {
@@ -31,13 +30,6 @@ export interface PlannedBlockJson {
     assignmentId: string;
     date: string;
     hours: number;
-}
-
-export interface SyllabusJson {
-    id: string;
-    courseId: string;
-    fileName: string;
-    source: string;
 }
 
 interface WithId {
@@ -59,9 +51,8 @@ export function assignmentJson(a: WithId & {
     url?: string | null;
     estimateHours?: number | null;
     status?: 'todo' | 'done' | null;
-    source?: { batchId: string; page?: number | null; quote?: string | null } | null;
 }): AssignmentJson {
-    const json: AssignmentJson = {
+    return {
         id: a._id.toString(),
         courseId: a.courseId.toString(),
         platform: a.platform,
@@ -74,14 +65,8 @@ export function assignmentJson(a: WithId & {
         estimateHours: a.estimateHours ?? 0,
         status: a.status ?? 'todo',
     };
-    if (a.source) json.source = { batchId: a.source.batchId, page: a.source.page ?? 0, quote: a.source.quote ?? '' };
-    return json;
 }
 
 export function planBlockJson(b: WithId & { assignmentId: Types.ObjectId; date: string; hours: number }): PlannedBlockJson {
     return { id: b._id.toString(), assignmentId: b.assignmentId.toString(), date: b.date, hours: b.hours };
-}
-
-export function syllabusJson(s: WithId & { courseId: Types.ObjectId; fileName: string; source: string }): SyllabusJson {
-    return { id: s._id.toString(), courseId: s.courseId.toString(), fileName: s.fileName, source: s.source };
 }

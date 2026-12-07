@@ -1,5 +1,3 @@
-import type { PlatformData, ProviderCourse, ProviderItem } from './demoProvider.ts';
-
 /**
  * Canvas integration through the student's calendar feed: the private `.ics` link Canvas shows
  * at the bottom of its Calendar page ("Calendar feed"). We can't get Canvas API keys, but this
@@ -14,6 +12,32 @@ const FETCH_TIMEOUT_MS = 10_000;
 const DEFAULT_ESTIMATE_HOURS = 1;
 
 const COURSE_COLORS = ['#3b6fd8', '#c8571b', '#2e8b57', '#8a4fd0', '#b8336a', '#0f8b8d', '#a6761d', '#5b6b7d'];
+
+export interface ProviderCourse {
+    key: string;
+    code: string;
+    title: string;
+    color: string;
+}
+
+export interface ProviderItem {
+    externalId: string;
+    courseKey: string;
+    title: string;
+    description: string;
+    /** The description as Canvas HTML. Sanitized by the frontend. */
+    descriptionHtml?: string | null;
+    dueAt: Date;
+    url: string | null;
+    estimateHours: number;
+    done: boolean;
+}
+
+/** Courses and assignments read from a Canvas feed, ready for `saveImport` in sync.ts. */
+export interface PlatformData {
+    courses: ProviderCourse[];
+    items: ProviderItem[];
+}
 
 /** An error whose message is safe to show the student. */
 export class FeedError extends Error {
@@ -226,5 +250,5 @@ export function parseCanvasCalendar(text: string, anchor: Date): PlatformData {
         });
     }
 
-    return { courses: [...courses.values()], syllabi: [], items };
+    return { courses: [...courses.values()], items };
 }

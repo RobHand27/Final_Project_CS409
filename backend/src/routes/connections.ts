@@ -4,7 +4,7 @@ import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { User } from '../models/User.ts';
 import { FeedError, normalizeCanvasFeedUrl } from '../services/canvasFeed.ts';
-import { fetchPlatformData, importPlatform, saveImport } from '../services/sync.ts';
+import { fetchPlatformData, importPlatform, saveImport, supportedConnections } from '../services/sync.ts';
 
 const router = Router();
 
@@ -26,7 +26,7 @@ async function connectionJson(userId: string, platform: ConnectablePlatformId, c
 // GET /api/connections
 router.get('/connections', async (req: Request, res: Response) => {
     const userId = req.userId!;
-    const connections = await Connection.find({ userId }).sort({ connectedAt: 1 }).lean();
+    const connections = await supportedConnections(userId).sort({ connectedAt: 1 }).lean();
     res.json(await Promise.all(connections.map((c) => connectionJson(userId, c.platform, c.connectedAt))));
 });
 
@@ -99,7 +99,7 @@ router.get('/sync', async (req: Request, res: Response) => {
 // expired Canvas feed link) is skipped and logged, so it doesn't block the others.
 router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
-    const connections = await Connection.find({ userId }).select('+feedUrl').lean();
+    const connections = await supportedConnections(userId).select('+feedUrl').lean();
     for (const c of connections) {
         try {
             await importPlatform(userId, c);

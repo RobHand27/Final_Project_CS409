@@ -6,7 +6,6 @@ import authRouter from './routes/auth.ts';
 import assignmentsRouter from './routes/assignments.ts';
 import connectionsRouter from './routes/connections.ts';
 import planRouter from './routes/plan.ts';
-import syllabiRouter from './routes/syllabi.ts';
 import { requireAuth } from './middleware/requireAuth.ts';
 import { verifyEmailTransport } from './services/email.ts';
 import { connectDatabase, disconnectDatabase } from './db.ts';
@@ -27,7 +26,7 @@ app.get('/', (req: Request, res: Response) => {
 // All API routes live under /api so the frontend dev server can proxy a single prefix
 app.use('/api/auth', authRouter);
 // Everything else is the signed-in user's own data
-app.use('/api', requireAuth, assignmentsRouter, connectionsRouter, planRouter, syllabiRouter);
+app.use('/api', requireAuth, assignmentsRouter, connectionsRouter, planRouter);
 
 // Catch-all error handler (Express 5 forwards rejected async handlers here)
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
