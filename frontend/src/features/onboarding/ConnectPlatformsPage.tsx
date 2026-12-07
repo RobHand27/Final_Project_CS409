@@ -47,8 +47,8 @@ export function ConnectPlatformsPage() {
         <Stepper current={1} />
         <h1 className="h2 mt-4">Where are your assignments, {firstName}?</h1>
         <p className="lead-text">
-          Connect each platform your courses use. Duely only reads assignment names, due dates and descriptions. You can add or remove platforms
-          later.
+          Connect each platform your courses use. Canvas connects by pasting your Canvas calendar feed link; we’ll show you where to find it.
+          Duely only reads assignment names, due dates and descriptions. You can add or remove platforms later.
         </p>
 
         {flow.connections.isPending ? (

@@ -16,6 +16,14 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
 
 export const CONNECTABLE_PLATFORMS: ConnectablePlatformId[] = ['canvas', 'prairielearn', 'gradescope'];
 
+/** Canvas is connected by pasting the private calendar feed link from the Canvas Calendar page. */
+export const CANVAS_FEED_PLACEHOLDER = 'https://canvas.illinois.edu/feeds/calendars/user_….ics';
+
+/** Same check the backend makes; `webcal://` links (from "add to calendar" buttons) are accepted too. */
+export function isCanvasFeedUrl(value: string): boolean {
+  return /^(https|webcals?):\/\/canvas\.illinois\.edu\/feeds\/calendars\/[\w.-]+\.ics(\?.*)?$/i.test(value.trim());
+}
+
 /** Shown as disabled cards so students know what is coming. */
 export const PLANNED_PLATFORMS = [
   { abbr: 'SP', name: 'smartPhysics' },
