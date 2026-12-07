@@ -40,6 +40,8 @@ export interface Assignment {
   kind: AssignmentKind;
   title: string;
   description: string;
+  /** The description as the platform's HTML (Canvas). Unsanitized: render it only through RichDescription. */
+  descriptionHtml?: string | null;
   dueAt: string;
   url: string | null;
   estimateHours: number;

@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Button, Offcanvas } from 'react-bootstrap';
 import { Link } from 'react-router';
 import type { Assignment, Course, PlannedBlock } from '../../api/types';
+import { PlainDescription, RichDescription } from '../../components/RichDescription';
 import { HourStepper, PlatformBadge } from '../../components/ui';
 import { formatHours, parseDayKey, relativeDay } from '../../lib/dates';
 import { isOverdue } from '../../lib/grouping';
@@ -85,10 +86,14 @@ export function AssignmentDetail({
           </dd>
         </dl>
 
-        {a.description && (
+        {(a.descriptionHtml || a.description) && (
           <section className="mb-4">
             <h3 className="section-label">{a.source ? 'From the syllabus' : 'Description'}</h3>
-            <p className="mb-0">{a.source ? `“${a.description}”` : a.description}</p>
+            {a.descriptionHtml ? (
+              <RichDescription html={a.descriptionHtml} baseUrl={`https://${platform.host}/`} />
+            ) : (
+              <PlainDescription text={a.source ? `“${a.description}”` : a.description} />
+            )}
           </section>
         )}
 
