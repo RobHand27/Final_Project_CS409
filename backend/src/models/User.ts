@@ -2,6 +2,7 @@ import mongoose, { type InferSchemaType } from 'mongoose';
 
 const userSchema = new mongoose.Schema(
     {
+        name: { type: String, trim: true, maxlength: 80 },
         email: { type: String, required: true, unique: true, lowercase: true, trim: true },
         // bcrypt hash (salt is embedded in the hash). Never stores the plaintext password.
         password: { type: String, required: true, select: false },

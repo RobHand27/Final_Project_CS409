@@ -1,13 +1,13 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import cookieParser from 'cookie-parser';
 dotenv.config();
 import authRouter from './routes/auth.ts';
 import { verifyEmailTransport } from './services/email.ts';
 // Start database instance first before running app
 
-const MONGODB_URI = process.env.MONGODB_URI;
-if (MONGODB_URI === undefined) throw new Error(".env variable `MONGODB_URI` not set");
+if (!process.env.JWT_SECRET) throw new Error(".env variable `JWT_SECRET` not set");
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -19,7 +19,10 @@ app.get('/', (req: Request, res: Response) => {
     res.send('Hello World!');
 });
 
-app.use('/auth', authRouter);
+// All API routes live under /api so the frontend dev server can proxy a single prefix
+app.use('/api/auth', authRouter);
+// Everything else is the signed-in user's own data
+app.use('/api', requireAuth, assignmentsRouter, connectionsRouter, planRouter, syllabiRouter);
 
 // Catch-all error handler (Express 5 forwards rejected async handlers here)
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {

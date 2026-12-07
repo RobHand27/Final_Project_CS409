@@ -2,6 +2,8 @@ import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.ts';
 import { sendVerificationEmail } from '../services/email.ts';
+import { requireAuth } from '../middleware/requireAuth.ts';
+import { clearSession, issueSession } from '../utils/session.ts';
 import { prehashPassword, validatePassword } from '../utils/password.ts';
 import {
     CODE_TTL_MS,
@@ -24,6 +26,11 @@ function readString(value: unknown): string | undefined {
 function normalizeEmail(value: unknown): string | undefined {
     const email = readString(value)?.trim().toLowerCase();
     return email !== undefined && email.length <= 254 && EMAIL_RE.test(email) ? email : undefined;
+}
+
+function normalizeName(value: unknown): string | undefined {
+    const name = readString(value)?.trim().replace(/\s+/g, ' ');
+    return name !== undefined && name.length > 0 && name.length <= 80 ? name : undefined;
 }
 
 function inCooldown(sentAt: Date | undefined | null): boolean {
@@ -63,11 +70,16 @@ async function trySendCode(email: string, code: string, res: Response): Promise<
     }
 }
 
-// POST /auth/signup { email, password }
+// POST /api/auth/signup { name, email, password }
 router.post('/signup', async (req: Request, res: Response) => {
+    const name = normalizeName(req.body?.name);
     const email = normalizeEmail(req.body?.email);
     const password = readString(req.body?.password);
 
+    if (name === undefined) {
+        res.status(400).json({ error: 'A name is required (at most 80 characters)' });
+        return;
+    }
     if (email === undefined) {
         res.status(400).json({ error: 'A valid email is required' });
         return;
@@ -97,10 +109,10 @@ router.post('/signup', async (req: Request, res: Response) => {
 
     if (existing) {
         // Unverified signup being retried: take the latest password and send a new code
-        await User.updateOne({ _id: existing._id }, { $set: { password: passwordHash, ...fields } });
+        await User.updateOne({ _id: existing._id }, { $set: { name, password: passwordHash, ...fields } });
     } else {
         try {
-            await User.create({ email, password: passwordHash, verified: false, ...fields });
+            await User.create({ name, email, password: passwordHash, verified: false, ...fields });
         } catch (err) {
             // Lost a race with a concurrent signup for the same email (unique index)
             if ((err as { code?: number }).code === 11000) {
@@ -115,7 +127,7 @@ router.post('/signup', async (req: Request, res: Response) => {
     res.status(201).json({ message: 'Account created. Check your email for a verification code.' });
 });
 
-// POST /auth/verify { email, code }
+// POST /api/auth/verify { email, code } — on success the user is also signed in
 router.post('/verify', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const code = readString(req.body?.code)?.trim();
@@ -133,6 +145,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         return;
     }
     if (user.verified) {
+        // Don't sign in here: a verified account must log in with its password
         res.status(200).json({ message: 'Email already verified' });
         return;
     }
@@ -167,10 +180,11 @@ router.post('/verify', async (req: Request, res: Response) => {
             },
         },
     );
-    res.status(200).json({ message: 'Email verified' });
+    issueSession(res, user._id.toString());
+    res.status(200).json({ message: 'Email verified', user: { id: user._id.toString(), email: user.email, name: user.name ?? '' } });
 });
 
-// POST /auth/resend-code { email }
+// POST /api/auth/resend-code { email }
 router.post('/resend-code', async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     if (email === undefined) {
@@ -194,6 +208,48 @@ router.post('/resend-code', async (req: Request, res: Response) => {
     await User.updateOne({ _id: user._id }, { $set: fields });
     if (!(await trySendCode(email, code, res))) return;
     res.status(200).json(generic);
+});
+
+// POST /api/auth/login { email, password }
+router.post('/login', async (req: Request, res: Response) => {
+    const email = normalizeEmail(req.body?.email);
+    const password = readString(req.body?.password);
+    const invalid = () => res.status(401).json({ error: 'Incorrect email or password' });
+
+    if (email === undefined || password === undefined || password.length === 0) {
+        invalid();
+        return;
+    }
+
+    const user = await User.findOne({ email }).select('+password');
+    if (!user || !(await bcrypt.compare(prehashPassword(password), user.password))) {
+        invalid();
+        return;
+    }
+    if (!user.verified) {
+        res.status(403).json({ error: 'Verify your email before logging in', code: 'unverified' });
+        return;
+    }
+
+    issueSession(res, user._id.toString());
+    res.status(200).json({ user: { id: user._id.toString(), email: user.email, name: user.name ?? '' } });
+});
+
+// POST /api/auth/logout
+router.post('/logout', (req: Request, res: Response) => {
+    clearSession(res);
+    res.status(204).end();
+});
+
+// GET /api/auth/me
+router.get('/me', requireAuth, async (req: Request, res: Response) => {
+    const user = await User.findById(req.userId);
+    if (!user || !user.verified) {
+        clearSession(res);
+        res.status(401).json({ error: 'Not signed in' });
+        return;
+    }
+    res.status(200).json({ user: { id: user._id.toString(), email: user.email, name: user.name ?? '' } });
 });
 
 export default router;
