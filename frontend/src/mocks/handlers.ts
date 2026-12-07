@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import type { Assignment, ConnectablePlatformId, PlanSettings, PlannedBlock, ScannedDate } from '../api/types';
 import { suggestPlan } from '../lib/planner';
-import { CONNECTABLE_PLATFORMS } from '../lib/platforms';
+import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl } from '../lib/platforms';
 import { calendarNotes, db, scanSyllabus } from './db';
 
 const isPlatform = (p: unknown): p is ConnectablePlatformId =>
@@ -40,9 +40,15 @@ export const domainHandlers: HttpHandler[] = [
     return HttpResponse.json(db.connections());
   }),
 
-  http.post('/api/connections/:platform', async ({ params }) => {
+  http.post('/api/connections/:platform', async ({ params, request }) => {
     const { platform } = params;
     if (!isPlatform(platform)) return HttpResponse.json({ error: 'Unknown platform' }, { status: 404 });
+    if (platform === 'canvas') {
+      const body = (await request.json().catch(() => ({}))) as { feedUrl?: unknown };
+      if (typeof body.feedUrl !== 'string' || !isCanvasFeedUrl(body.feedUrl)) {
+        return HttpResponse.json({ error: 'That doesn’t look like a Canvas calendar feed link.' }, { status: 400 });
+      }
+    }
     await delay(1200);
     if (platform === 'gradescope' && !gradescopeFailedOnce) {
       gradescopeFailedOnce = true;
