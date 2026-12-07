@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { addMonths, addWeeks, endOfWeek, format, isSameMonth, isSameYear, startOfDay, startOfWeek } from 'date-fns';
 import { Button, ButtonGroup } from 'react-bootstrap';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import type { Assignment, CalendarNote, Course, PlannedBlock } from '../../api/types';
+import type { Assignment, Course, PlannedBlock } from '../../api/types';
 import { Topbar } from '../../components/Topbar';
 import { FullPageSpinner, QueryError } from '../../components/ui';
 import { parseDayKey, toDayKey } from '../../lib/dates';
 import { useDocumentTitle, useNow } from '../../lib/hooks';
-import { useAssignments, useCalendarNotes, useConnections, useCourses, usePlanBlocks } from '../../queries/domain';
+import { useAssignments, useConnections, useCourses, usePlanBlocks } from '../../queries/domain';
 import { useFilters } from '../../state/FiltersContext';
 import { AssignmentDetail } from './AssignmentDetail';
 import { ListView } from './ListView';
@@ -23,7 +23,6 @@ export interface CalendarViewProps {
   now: Date;
   assignments: Assignment[];
   courseById: Map<string, Course>;
-  notesByDay: Map<string, CalendarNote>;
   blocks: PlannedBlock[];
   selectedId: string | null;
   onOpen: (id: string) => void;
@@ -48,7 +47,6 @@ export function CalendarPage() {
 
   const assignments = useAssignments();
   const courses = useCourses();
-  const notes = useCalendarNotes();
   const blocks = usePlanBlocks();
   const connections = useConnections();
 
@@ -60,7 +58,6 @@ export function CalendarPage() {
 
   const visible = useMemo(() => filters.apply(assignments.data ?? []), [filters, assignments.data]);
   const courseById = useMemo(() => new Map((courses.data ?? []).map((c) => [c.id, c])), [courses.data]);
-  const notesByDay = useMemo(() => new Map((notes.data ?? []).map((n) => [n.date, n])), [notes.data]);
 
   if (!view) return <Navigate to="/calendar/month" replace />;
 
@@ -97,7 +94,6 @@ export function CalendarPage() {
     now,
     assignments: visible,
     courseById,
-    notesByDay,
     blocks: blocks.data ?? [],
     selectedId,
     onOpen,
@@ -135,9 +131,9 @@ export function CalendarPage() {
       <main className="page-body calendar-body">
         {noConnections && (
           <div className="alert alert-info d-flex flex-wrap align-items-center gap-2">
-            <span className="flex-grow-1">No platforms connected yet, so there’s nothing on your calendar.</span>
+            <span className="flex-grow-1">Canvas isn’t connected yet, so there’s nothing on your calendar.</span>
             <Link to="/connections" className="btn btn-primary btn-sm">
-              Connect platforms
+              Connect Canvas
             </Link>
           </div>
         )}

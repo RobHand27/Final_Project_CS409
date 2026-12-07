@@ -4,7 +4,7 @@ import { groupByDay } from '../../lib/grouping';
 import type { CalendarViewProps } from './CalendarPage';
 import { AssignmentChip, PlannedChip } from './shared';
 
-export function WeekView({ anchor, now, assignments, courseById, notesByDay, blocks, selectedId, onOpen }: CalendarViewProps) {
+export function WeekView({ anchor, now, assignments, courseById, blocks, selectedId, onOpen }: CalendarViewProps) {
   const byDay = groupByDay(assignments);
   const assignmentById = new Map(assignments.map((a) => [a.id, a]));
 
@@ -15,17 +15,15 @@ export function WeekView({ anchor, now, assignments, courseById, notesByDay, blo
         const due = byDay.get(key) ?? [];
         const planned = blocks.filter((b) => b.date === key && assignmentById.has(b.assignmentId));
         const isToday = isSameDay(day, now);
-        const note = notesByDay.get(key);
         const headingId = `week-${key}`;
 
         return (
-          <section key={key} className={`week-col ${isToday ? 'is-today' : ''} ${note?.kind === 'break' ? 'is-break' : ''}`} aria-labelledby={headingId}>
+          <section key={key} className={`week-col ${isToday ? 'is-today' : ''}`} aria-labelledby={headingId}>
             <h2 className="week-col-head" id={headingId}>
               <span>{format(day, 'EEE')}</span> <strong>{format(day, 'd')}</strong>
               {isToday && <span className="day-tag">Today</span>}
             </h2>
             <div className="week-col-body">
-              {note?.label && <p className="day-note mb-2">{note.label}</p>}
               {due.length > 0 && (
                 <>
                   <h3 className="section-label">Due</h3>
