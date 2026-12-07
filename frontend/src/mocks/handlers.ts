@@ -1,14 +1,14 @@
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
-import type { Assignment, ConnectablePlatformId, PlanSettings, PlannedBlock, ScannedDate } from '../api/types';
+import type { Assignment, ConnectablePlatformId, PlanSettings, PlannedBlock } from '../api/types';
 import { suggestPlan } from '../lib/planner';
 import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl } from '../lib/platforms';
-import { calendarNotes, db, scanSyllabus } from './db';
+import { db } from './db';
 
 const isPlatform = (p: unknown): p is ConnectablePlatformId =>
   typeof p === 'string' && (CONNECTABLE_PLATFORMS as string[]).includes(p);
 
-// The first Gradescope connection attempt each page load fails, so the error/retry UI can be tried.
-let gradescopeFailedOnce = false;
+// The first Canvas connection attempt each page load fails, so the error/retry UI can be tried.
+let canvasFailedOnce = false;
 
 export const domainHandlers: HttpHandler[] = [
   http.get('/api/courses', async () => {
@@ -33,8 +33,6 @@ export const domainHandlers: HttpHandler[] = [
     return updated ? HttpResponse.json(updated) : HttpResponse.json({ error: 'Assignment not found' }, { status: 404 });
   }),
 
-  http.get('/api/calendar-notes', () => HttpResponse.json(calendarNotes())),
-
   http.get('/api/connections', async () => {
     await delay(200);
     return HttpResponse.json(db.connections());
@@ -43,16 +41,14 @@ export const domainHandlers: HttpHandler[] = [
   http.post('/api/connections/:platform', async ({ params, request }) => {
     const { platform } = params;
     if (!isPlatform(platform)) return HttpResponse.json({ error: 'Unknown platform' }, { status: 404 });
-    if (platform === 'canvas') {
-      const body = (await request.json().catch(() => ({}))) as { feedUrl?: unknown };
-      if (typeof body.feedUrl !== 'string' || !isCanvasFeedUrl(body.feedUrl)) {
-        return HttpResponse.json({ error: 'That doesn’t look like a Canvas calendar feed link.' }, { status: 400 });
-      }
+    const body = (await request.json().catch(() => ({}))) as { feedUrl?: unknown };
+    if (typeof body.feedUrl !== 'string' || !isCanvasFeedUrl(body.feedUrl)) {
+      return HttpResponse.json({ error: 'That doesn’t look like a Canvas calendar feed link.' }, { status: 400 });
     }
     await delay(1200);
-    if (platform === 'gradescope' && !gradescopeFailedOnce) {
-      gradescopeFailedOnce = true;
-      return HttpResponse.json({ error: 'Gradescope did not respond' }, { status: 502 });
+    if (!canvasFailedOnce) {
+      canvasFailedOnce = true;
+      return HttpResponse.json({ error: 'Canvas did not respond (simulated by the mock API)' }, { status: 502 });
     }
     return HttpResponse.json({ connection: db.connect(platform) });
   }),
@@ -89,28 +85,6 @@ export const domainHandlers: HttpHandler[] = [
     await delay(400);
     const body = (await request.json()) as { from: string; to: string; blocks: Omit<PlannedBlock, 'id'>[] };
     return HttpResponse.json(db.commitPlan(body.from, body.to, body.blocks ?? []));
-  }),
-
-  http.get('/api/syllabi', async () => {
-    await delay(200);
-    return HttpResponse.json(db.syllabi());
-  }),
-
-  http.post('/api/syllabi/:id/scan', async ({ params }) => {
-    await delay(1500);
-    return HttpResponse.json(scanSyllabus(String(params.id)));
-  }),
-
-  http.post('/api/syllabus-dates', async ({ request }) => {
-    await delay(400);
-    const body = (await request.json()) as { syllabusId: string; dates: ScannedDate[] };
-    return HttpResponse.json(db.importSyllabusDates(body.syllabusId, body.dates ?? []), { status: 201 });
-  }),
-
-  http.delete('/api/syllabus-dates/:batchId', async ({ params }) => {
-    await delay(300);
-    db.undoSyllabusImport(String(params.batchId));
-    return new HttpResponse(null, { status: 204 });
   }),
 ];
 

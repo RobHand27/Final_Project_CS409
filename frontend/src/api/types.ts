@@ -6,9 +6,9 @@ export interface User {
   name: string;
 }
 
-/** Homework platforms Duely reads from. `syllabus` marks dates imported from a syllabus PDF. */
-export type PlatformId = 'canvas' | 'prairielearn' | 'gradescope' | 'syllabus';
-export type ConnectablePlatformId = Exclude<PlatformId, 'syllabus'>;
+/** Where assignments come from. Duely only reads Canvas (through its calendar feed). */
+export type PlatformId = 'canvas';
+export type ConnectablePlatformId = PlatformId;
 
 export interface Course {
   id: string;
@@ -46,8 +46,6 @@ export interface Assignment {
   url: string | null;
   estimateHours: number;
   status: AssignmentStatus;
-  /** For syllabus imports: the import batch, page and quoted text */
-  source?: { batchId: string; page: number; quote: string };
 }
 
 export interface PlannedBlock {
@@ -55,12 +53,6 @@ export interface PlannedBlock {
   assignmentId: string;
   date: string; // day key
   hours: number;
-}
-
-export interface CalendarNote {
-  date: string; // day key
-  label?: string;
-  kind: 'break' | 'note';
 }
 
 export interface SyncState {
@@ -83,20 +75,4 @@ export interface PlanSuggestion {
   settings: PlanSettings;
   blocks: PlannedBlock[];
   overflow: PlanOverflow[];
-}
-
-export interface Syllabus {
-  id: string;
-  courseId: string;
-  fileName: string;
-  source: string; // "course website", "Canvas"
-}
-
-export interface ScannedDate {
-  id: string;
-  title: string;
-  kind: AssignmentKind;
-  at: string;
-  page: number;
-  quote: string;
 }

@@ -1,18 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { domainApi } from '../api/endpoints';
-import type { Assignment, AssignmentStatus, ConnectablePlatformId, PlannedBlock, ScannedDate } from '../api/types';
+import type { Assignment, AssignmentStatus, ConnectablePlatformId, PlannedBlock } from '../api/types';
 import { queryKeys } from './keys';
 
 export const useCourses = () => useQuery({ queryKey: queryKeys.courses, queryFn: domainApi.courses });
 export const useAssignments = () => useQuery({ queryKey: queryKeys.assignments, queryFn: domainApi.assignments });
-export const useCalendarNotes = () =>
-  useQuery({ queryKey: queryKeys.calendarNotes, queryFn: domainApi.calendarNotes, staleTime: Infinity });
 export const useConnections = () => useQuery({ queryKey: queryKeys.connections, queryFn: domainApi.connections });
 export const useSyncState = () => useQuery({ queryKey: queryKeys.sync, queryFn: domainApi.syncState });
 export const usePlanBlocks = () => useQuery({ queryKey: queryKeys.planBlocks, queryFn: domainApi.planBlocks });
-export const useSyllabi = () => useQuery({ queryKey: queryKeys.syllabi, queryFn: domainApi.syllabi });
 
-/** Data that changes whenever platforms are (dis)connected or synced. */
+/** Data that changes whenever Canvas is (dis)connected or synced. */
 function useInvalidateCalendarData() {
   const qc = useQueryClient();
   return () =>
@@ -87,28 +84,5 @@ export function useCommitPlan() {
         blocks: input.blocks.map(({ assignmentId, date, hours }) => ({ assignmentId, date, hours })),
       }),
     onSuccess: (blocks) => qc.setQueryData(queryKeys.planBlocks, blocks),
-  });
-}
-
-export function useScanSyllabus() {
-  return useMutation({ mutationFn: (id: string) => domainApi.scanSyllabus(id) });
-}
-
-export function useImportSyllabusDates() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ syllabusId, dates }: { syllabusId: string; dates: ScannedDate[] }) =>
-      domainApi.importSyllabusDates(syllabusId, dates),
-    onSuccess: () =>
-      Promise.all([qc.invalidateQueries({ queryKey: queryKeys.assignments }), qc.invalidateQueries({ queryKey: queryKeys.courses })]),
-  });
-}
-
-export function useUndoSyllabusImport() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (batchId: string) => domainApi.undoSyllabusImport(batchId),
-    onSuccess: () =>
-      Promise.all([qc.invalidateQueries({ queryKey: queryKeys.assignments }), qc.invalidateQueries({ queryKey: queryKeys.courses })]),
   });
 }
