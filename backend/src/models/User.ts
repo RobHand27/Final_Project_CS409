@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema(
         verificationCodeExpiresAt: { type: Date },
         verificationAttempts: { type: Number, default: 0 },
         verificationSentAt: { type: Date },
+
+        // When the user's connected platforms were last synced
+        syncedAt: { type: Date, default: null },
     },
     { timestamps: true },
 );
