@@ -49,7 +49,9 @@ export function AssignmentChip({
       {variant === 'chip' ? (
         <>
           <span className="chip-line">
-            <span className="chip-course">{course?.code}</span>
+            <span className="chip-course" title={course?.code}>
+              {course?.code}
+            </span>
             <span className="chip-time">{overdue ? 'late' : time}</span>
             <PlatformBadge platform={a.platform} className="ms-auto" />
           </span>
