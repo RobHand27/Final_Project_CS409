@@ -19,6 +19,9 @@ export const authApi = {
   verify: (input: { email: string; code: string }) =>
     api.post<{ message: string; user?: User }>('/auth/verify', input),
   resendCode: (email: string) => api.post<{ message: string }>('/auth/resend-code', { email }),
+  forgotPassword: (email: string) => api.post<{ message: string }>('/auth/forgot-password', { email }),
+  resetPassword: (input: { email: string; code: string; password: string }) =>
+    api.post<{ message: string }>('/auth/reset-password', input),
   login: (input: { email: string; password: string }) =>
     api.post<{ user: User }>('/auth/login', input).then((r) => r.user),
   logout: () => api.post<void>('/auth/logout'),

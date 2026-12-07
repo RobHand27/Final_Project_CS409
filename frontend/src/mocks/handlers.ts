@@ -65,6 +65,7 @@ export const domainHandlers: HttpHandler[] = [
 
   http.post('/api/sync', async () => {
     await delay(1000);
+    if (db.connections().length === 0) return HttpResponse.json({ error: 'Connect Canvas before syncing.' }, { status: 400 });
     return HttpResponse.json({ syncedAt: db.sync() });
   }),
 

@@ -11,8 +11,8 @@ function secret(): string {
 }
 
 /** Signs a session token for the user and stores it in an httpOnly cookie. */
-export function issueSession(res: Response, userId: string): void {
-    const token = jwt.sign({ sub: userId }, secret(), { expiresIn: Math.floor(SESSION_TTL_MS / 1000) });
+export function issueSession(res: Response, userId: string, sessionVersion: number): void {
+    const token = jwt.sign({ sub: userId, sessionVersion }, secret(), { expiresIn: Math.floor(SESSION_TTL_MS / 1000) });
     res.cookie(SESSION_COOKIE, token, {
         httpOnly: true,
         sameSite: 'lax',
@@ -26,12 +26,16 @@ export function clearSession(res: Response): void {
     res.clearCookie(SESSION_COOKIE, { path: '/' });
 }
 
-/** Returns the user id stored in a session token, or undefined if the token is missing/invalid/expired. */
-export function readSession(token: unknown): string | undefined {
+/** Returns the user id and session version from a valid session token. */
+export function readSession(token: unknown): { userId: string; sessionVersion: number } | undefined {
     if (typeof token !== 'string' || token.length === 0) return undefined;
     try {
         const payload = jwt.verify(token, secret());
-        return typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : undefined;
+        if (typeof payload !== 'object' || typeof payload.sub !== 'string') return undefined;
+        // Cookies issued before password recovery have no version claim.
+        const sessionVersion = payload.sessionVersion === undefined ? 0 : payload.sessionVersion;
+        if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 0) return undefined;
+        return { userId: payload.sub, sessionVersion };
     } catch {
         return undefined;
     }

@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Dropdown, Modal } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router';
+import { errorMessage } from '../api/client';
 import { useLogout } from '../queries/auth';
 import { useSyncNow, useSyncState } from '../queries/domain';
 import { relativeTime } from '../lib/dates';
 import { useNow } from '../lib/hooks';
 import { useLayout } from './AppLayout';
 import { useCurrentUser } from './guards';
+import { useToast } from './ToastProvider';
 
 /** Page header: menu button (small screens), page-specific controls, then sync / help / account. */
 export function Topbar({ children }: { children: ReactNode }) {
@@ -29,6 +31,7 @@ export function Topbar({ children }: { children: ReactNode }) {
 function SyncStatus() {
   const state = useSyncState();
   const sync = useSyncNow();
+  const toast = useToast();
   const now = useNow(15_000);
 
   const status = sync.isPending ? 'pending' : sync.isError ? 'error' : 'ok';
@@ -46,7 +49,13 @@ function SyncStatus() {
       <span className="d-none d-md-inline text-body-secondary" aria-live="polite">
         {label}
       </span>
-      <Button variant="link" className="p-0" onClick={() => sync.mutate()} disabled={sync.isPending} aria-label={`${label}. Sync now`}>
+      <Button
+        variant="link"
+        className="p-0"
+        onClick={() => sync.mutate(undefined, { onError: (err) => toast({ message: errorMessage(err), variant: 'danger' }) })}
+        disabled={sync.isPending}
+        aria-label={`${label}. Sync now`}
+      >
         {sync.isError ? 'Retry' : 'Sync now'}
       </Button>
     </div>
@@ -94,6 +103,7 @@ function initials(name: string, email: string): string {
 function UserMenu() {
   const user = useCurrentUser();
   const logout = useLogout();
+  const toast = useToast();
   const navigate = useNavigate();
 
   return (
@@ -114,11 +124,10 @@ function UserMenu() {
           as="button"
           disabled={logout.isPending}
           onClick={() => {
-            // The session is cleared locally even if the request fails; then show the log-in page
             logout
               .mutateAsync()
-              .catch(() => undefined)
-              .finally(() => navigate('/login', { replace: true }));
+              .then(() => navigate('/login', { replace: true }))
+              .catch(() => toast({ message: 'Couldn’t log out. Open the account menu and try again.', variant: 'danger' }));
           }}
         >
           Log out

@@ -1,7 +1,7 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type RequestHandler, type Request, type Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.ts';
-import { sendVerificationEmail } from '../services/email.ts';
+import { sendPasswordChangedEmail, sendPasswordResetEmail, sendVerificationEmail } from '../services/email.ts';
 import { requireAuth } from '../middleware/requireAuth.ts';
 import { clearSession, issueSession } from '../utils/session.ts';
 import { prehashPassword, validatePassword } from '../utils/password.ts';
@@ -9,9 +9,11 @@ import {
     CODE_TTL_MS,
     MAX_ATTEMPTS,
     RESEND_COOLDOWN_MS,
+    codeHashesMatch,
     codeMatches,
     generateCode,
     hashCode,
+    hashPasswordResetCode,
 } from '../utils/verificationCode.ts';
 
 const router = Router();
@@ -38,7 +40,7 @@ function inCooldown(sentAt: Date | undefined | null): boolean {
 }
 
 /** Generates a fresh code, returns the fields to persist plus the plaintext code to email. */
-function newCodeFields(): { code: string; fields: Record<string, unknown> } {
+function newCodeFields() {
     const code = generateCode();
     return {
         code,
@@ -55,14 +57,14 @@ function newCodeFields(): { code: string; fields: Record<string, unknown> } {
  * Emails the code. If sending fails, clears the just-issued code and cooldown so the user can
  * retry immediately, responds 502, and returns false.
  */
-async function trySendCode(email: string, code: string, res: Response): Promise<boolean> {
+async function trySendCode(email: string, code: string, sentAt: Date, res: Response): Promise<boolean> {
     try {
         await sendVerificationEmail(email, code);
         return true;
     } catch (err) {
         console.error(`Failed to send verification email to ${email}:`, err);
         await User.updateOne(
-            { email },
+            { email, verified: { $ne: true }, verificationCodeHash: hashCode(code), verificationSentAt: sentAt },
             { $unset: { verificationCodeHash: '', verificationCodeExpiresAt: '', verificationSentAt: '' } },
         );
         res.status(502).json({ error: "Couldn't send the verification email. Please try again." });
@@ -109,7 +111,14 @@ router.post('/signup', async (req: Request, res: Response) => {
 
     if (existing) {
         // Unverified signup being retried: take the latest password and send a new code
-        await User.updateOne({ _id: existing._id }, { $set: { name, password: passwordHash, ...fields } });
+        const result = await User.updateOne(
+            { _id: existing._id, verified: { $ne: true } },
+            { $set: { name, password: passwordHash, ...fields } },
+        );
+        if (result.matchedCount === 0) {
+            res.status(409).json({ error: 'An account with this email already exists' });
+            return;
+        }
     } else {
         try {
             await User.create({ name, email, password: passwordHash, verified: false, ...fields });
@@ -123,7 +132,7 @@ router.post('/signup', async (req: Request, res: Response) => {
         }
     }
 
-    if (!(await trySendCode(email, code, res))) return;
+    if (!(await trySendCode(email, code, fields.verificationSentAt, res))) return;
     res.status(201).json({ message: 'Account created. Check your email for a verification code.' });
 });
 
@@ -153,7 +162,8 @@ router.post('/verify', async (req: Request, res: Response) => {
         invalid();
         return;
     }
-    if (user.verificationCodeExpiresAt.getTime() < Date.now()) {
+    const now = new Date();
+    if (user.verificationCodeExpiresAt <= now) {
         invalid();
         return;
     }
@@ -162,14 +172,22 @@ router.post('/verify', async (req: Request, res: Response) => {
         return;
     }
 
+    const activeCode = {
+        _id: user._id,
+        verified: { $ne: true },
+        verificationCodeHash: user.verificationCodeHash,
+        verificationSentAt: user.verificationSentAt ?? null,
+        verificationCodeExpiresAt: { $gt: now },
+        $or: [{ verificationAttempts: { $lt: MAX_ATTEMPTS } }, { verificationAttempts: { $exists: false } }],
+    };
     if (!codeMatches(code, user.verificationCodeHash)) {
-        await User.updateOne({ _id: user._id }, { $inc: { verificationAttempts: 1 } });
+        await User.updateOne(activeCode, { $inc: { verificationAttempts: 1 } });
         invalid();
         return;
     }
 
-    await User.updateOne(
-        { _id: user._id },
+    const result = await User.updateOne(
+        activeCode,
         {
             $set: { verified: true },
             $unset: {
@@ -180,7 +198,11 @@ router.post('/verify', async (req: Request, res: Response) => {
             },
         },
     );
-    issueSession(res, user._id.toString());
+    if (result.modifiedCount !== 1) {
+        invalid();
+        return;
+    }
+    issueSession(res, user._id.toString(), user.sessionVersion ?? 0);
     res.status(200).json({ message: 'Email verified', user: { id: user._id.toString(), email: user.email, name: user.name ?? '' } });
 });
 
@@ -205,13 +227,149 @@ router.post('/resend-code', async (req: Request, res: Response) => {
     }
 
     const { code, fields } = newCodeFields();
-    await User.updateOne({ _id: user._id }, { $set: fields });
-    if (!(await trySendCode(email, code, res))) return;
+    const result = await User.updateOne(
+        { _id: user._id, verified: { $ne: true }, verificationSentAt: user.verificationSentAt ?? null },
+        { $set: fields },
+    );
+    if (result.modifiedCount === 1 && !(await trySendCode(email, code, fields.verificationSentAt, res))) return;
     res.status(200).json(generic);
 });
 
+function limitAuthRequests(maxRequests: number, { skipSuccessful = false } = {}): RequestHandler {
+    const requestsByIp = new Map<string, number>();
+    let windowEndsAt = 0;
+
+    return (req, res, next) => {
+        const now = Date.now();
+        if (now >= windowEndsAt) {
+            requestsByIp.clear();
+            windowEndsAt = now + 60_000;
+        }
+
+        const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+        const requests = requestsByIp.get(ip) ?? 0;
+        if (requests >= maxRequests || (requests === 0 && requestsByIp.size >= 10_000)) {
+            res.set('Retry-After', String(Math.ceil((windowEndsAt - now) / 1000)));
+            res.status(429).json({ error: 'Too many requests. Please try again later.' });
+            return;
+        }
+        requestsByIp.set(ip, requests + 1);
+        if (skipSuccessful) {
+            const requestWindowEndsAt = windowEndsAt;
+            res.once('finish', () => {
+                if (res.statusCode >= 400 || windowEndsAt !== requestWindowEndsAt) return;
+                const remaining = (requestsByIp.get(ip) ?? 1) - 1;
+                if (remaining > 0) requestsByIp.set(ip, remaining);
+                else requestsByIp.delete(ip);
+            });
+        }
+        next();
+    };
+}
+
+async function sendResetCode(email: string): Promise<void> {
+    const code = generateCode();
+    const now = Date.now();
+    const result = await User.updateOne(
+        {
+            email,
+            verified: true,
+            $or: [
+                { passwordResetSentAt: { $exists: false } },
+                { passwordResetSentAt: { $lte: new Date(now - RESEND_COOLDOWN_MS) } },
+            ],
+        },
+        {
+            $set: {
+                passwordResetCodeHash: hashPasswordResetCode(email, code),
+                passwordResetCodeExpiresAt: new Date(now + CODE_TTL_MS),
+                passwordResetAttempts: 0,
+                passwordResetSentAt: new Date(now),
+            },
+        },
+    );
+    if (result.modifiedCount === 1) await sendPasswordResetEmail(email, code);
+}
+
+// POST /api/auth/forgot-password { email }
+router.post('/forgot-password', limitAuthRequests(5), (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    if (email === undefined) {
+        res.status(400).json({ error: 'A valid email is required' });
+        return;
+    }
+
+    // Account lookup and mail delivery happen after the generic response is sent.
+    res.once('finish', () => {
+        void sendResetCode(email).catch(() => console.error('Failed to send a password reset code'));
+    });
+    res.status(200).json({ message: 'If a verified Duely account exists for that address, we’ll email a reset code.' });
+});
+
+// POST /api/auth/reset-password { email, code, password }
+router.post('/reset-password', limitAuthRequests(20), async (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    const code = readString(req.body?.code)?.trim();
+    const password = readString(req.body?.password);
+    if (email === undefined || code === undefined || !/^\d{6}$/.test(code)) {
+        res.status(400).json({ error: 'Email and a 6-digit code are required' });
+        return;
+    }
+    if (password === undefined) {
+        res.status(400).json({ error: 'A password is required' });
+        return;
+    }
+    const problems = validatePassword(password, email);
+    if (problems.length > 0) {
+        res.status(400).json({ error: 'Password does not meet the requirements', requirements: problems });
+        return;
+    }
+
+    const invalid = () => res.status(400).json({ error: 'Invalid or expired password reset code' });
+    const submittedHash = hashPasswordResetCode(email, code);
+    const user = await User.findOne({ email, verified: true })
+        .select('passwordResetCodeExpiresAt passwordResetSentAt passwordResetAttempts +passwordResetCodeHash').lean();
+    const now = new Date();
+    const activeCode = {
+        email,
+        verified: true,
+        passwordResetCodeHash: user?.passwordResetCodeHash ?? '',
+        passwordResetSentAt: user?.passwordResetSentAt ?? null,
+        passwordResetCodeExpiresAt: { $gt: now },
+        passwordResetAttempts: { $lt: MAX_ATTEMPTS },
+    };
+
+    if (!codeHashesMatch(submittedHash, activeCode.passwordResetCodeHash)
+        || !user?.passwordResetCodeExpiresAt || user.passwordResetCodeExpiresAt <= now
+        || (user.passwordResetAttempts ?? MAX_ATTEMPTS) >= MAX_ATTEMPTS) {
+        await User.updateOne(activeCode, { $inc: { passwordResetAttempts: 1 } });
+        invalid();
+        return;
+    }
+
+    const passwordHash = await bcrypt.hash(prehashPassword(password), BCRYPT_ROUNDS);
+    // Recheck eligibility after hashing so only one submission can consume this issuance.
+    const result = await User.updateOne(
+        { ...activeCode, passwordResetCodeExpiresAt: { $gt: new Date() } },
+        {
+            $set: { password: passwordHash },
+            $inc: { sessionVersion: 1 },
+            $unset: { passwordResetCodeHash: '', passwordResetCodeExpiresAt: '', passwordResetAttempts: '' },
+        },
+    );
+    if (result.modifiedCount !== 1) {
+        invalid();
+        return;
+    }
+
+    res.once('finish', () => {
+        void sendPasswordChangedEmail(email).catch(() => console.error('Failed to send a password-change notification'));
+    });
+    res.status(200).json({ message: 'Password reset. Log in with your new password.' });
+});
+
 // POST /api/auth/login { email, password }
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', limitAuthRequests(30, { skipSuccessful: true }), async (req: Request, res: Response) => {
     const email = normalizeEmail(req.body?.email);
     const password = readString(req.body?.password);
     const invalid = () => res.status(401).json({ error: 'Incorrect email or password' });
@@ -231,7 +389,7 @@ router.post('/login', async (req: Request, res: Response) => {
         return;
     }
 
-    issueSession(res, user._id.toString());
+    issueSession(res, user._id.toString(), user.sessionVersion ?? 0);
     res.status(200).json({ user: { id: user._id.toString(), email: user.email, name: user.name ?? '' } });
 });
 

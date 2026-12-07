@@ -25,7 +25,15 @@ To use MongoDB Atlas instead, set `MONGODB_URI` to your connection string. Atlas
 If your database still has data from before Duely became Canvas-only (PrairieLearn or Gradescope demo assignments, syllabus dates), remove it with `cd backend && npm run cleanup:demo`. It keeps accounts and Canvas data, and is safe to run more than once.
 
 ### Email
-If `SMTP_HOST` is not set, verification codes are printed in the backend console instead of being emailed.
+If `SMTP_HOST` is unset, signup verification codes are printed in the backend console. Password recovery requires a working SMTP transport configured with the existing email settings. Duely sends both the reset code and the password-change notice by email.
+
+### Password recovery
+
+From the login page, choose **Forgot password?** and enter your account email. A verified account receives a six-digit code that expires in 10 minutes. You can request a new code after 60 seconds. Enter the code and confirm your new password. A successful reset signs out existing sessions and returns you to login.
+
+### Authentication rate limits behind a proxy
+
+Login allows up to 30 failed or in-flight requests per client IP in a one-minute window. A successful login releases its slot. Login and recovery limits run in each backend process and return `429` with `Retry-After` when exceeded. If deploying behind a reverse proxy, configure Express `trust proxy` for the addresses or subnets of the proxies you control and ensure the last trusted proxy replaces incoming `X-Forwarded-*` headers. Otherwise, Express rates all users coming through the same proxy as one client.
 
 ## Where the data comes from
 Duely started out aiming to combine Canvas, PrairieLearn, Gradescope and other homework sites. We couldn't get API access to any of them, so the project was scoped down to the one source we can read for real: the Canvas calendar feed. Support for the other sites (and the demo data and syllabus import that stood in for them) has been removed.
@@ -65,12 +73,14 @@ Every endpoint except `/api/auth/*` requires a signed-in session and only sees t
 | `POST /api/auth/signup` `{ name, email, password }` | |
 | `POST /api/auth/verify` `{ email, code }` | also signs the user in |
 | `POST /api/auth/resend-code` `{ email }` | |
-| `POST /api/auth/login` `{ email, password }` | |
+| `POST /api/auth/login` `{ email, password }` | returns `429` when the login rate limit is reached |
+| `POST /api/auth/forgot-password` `{ email }` | requests a reset code for a verified account and returns a generic response |
+| `POST /api/auth/reset-password` `{ email, code, password }` | consumes the code, changes the password, and revokes old sessions |
 | `POST /api/auth/logout`, `GET /api/auth/me` | |
 | `GET /api/courses`, `GET /api/assignments` | from the connected Canvas feed |
 | `PATCH /api/assignments/:id` `{ status?, estimateHours? }` | |
 | `GET /api/connections`, `POST /api/connections/canvas` `{ feedUrl }`, `DELETE /api/connections/canvas` | `canvas` is the only platform. `feedUrl` is required (400 if it isn't a Canvas feed link, 502 if Canvas can't be read). Disconnecting hides the Canvas assignments; reconnecting restores them with your edits |
-| `GET /api/sync`, `POST /api/sync` | re-reads the Canvas feed, keeping status and estimates. A feed that can't be read is skipped (and logged) |
+| `GET /api/sync`, `POST /api/sync` | reads the last successful sync time or refreshes Canvas data. A failed refresh leaves the last successful timestamp intact |
 | `GET /api/plan/blocks`, `POST /api/plan/suggest`, `POST /api/plan` `{ from, to, blocks }` | `suggest` returns an unsaved draft; `POST /api/plan` replaces the saved plan for those days |
 
 ## Frontend scripts
