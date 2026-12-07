@@ -1,9 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { isValidObjectId } from 'mongoose';
 import { Assignment } from '../models/Assignment.ts';
-import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
-import { calendarNotes } from '../services/demoProvider.ts';
 import { visibleAssignments, visiblePlatforms } from '../services/sync.ts';
 import { assignmentJson, courseJson } from '../utils/serialize.ts';
 
@@ -60,12 +58,6 @@ router.patch('/assignments/:id', async (req: Request, res: Response) => {
         return;
     }
     res.json(assignmentJson(updated));
-});
-
-// GET /api/calendar-notes: breaks are dated from the user's first connection
-router.get('/calendar-notes', async (req: Request, res: Response) => {
-    const first = await Connection.findOne({ userId: req.userId }).sort({ connectedAt: 1 }).lean();
-    res.json(calendarNotes(first?.connectedAt ?? new Date()));
 });
 
 export default router;
