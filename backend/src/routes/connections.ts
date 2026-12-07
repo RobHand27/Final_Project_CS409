@@ -1,0 +1,81 @@
+import { Router, type Request, type Response } from 'express';
+import { Assignment, isConnectablePlatform, type ConnectablePlatformId } from '../models/Assignment.ts';
+import { Connection } from '../models/Connection.ts';
+import { Course } from '../models/Course.ts';
+import { User } from '../models/User.ts';
+import { importPlatform } from '../services/sync.ts';
+
+const router = Router();
+
+/** A connection plus how many of its assignments each course has, as the frontend expects. */
+async function connectionJson(userId: string, platform: ConnectablePlatformId, connectedAt: Date) {
+    const items = await Assignment.find({ userId, platform }).select('courseId').lean();
+    const counts = new Map<string, number>();
+    for (const a of items) counts.set(a.courseId.toString(), (counts.get(a.courseId.toString()) ?? 0) + 1);
+
+    const courses = await Course.find({ userId, _id: { $in: [...counts.keys()] } }).sort({ code: 1 }).lean();
+    return {
+        platform,
+        connectedAt: connectedAt.toISOString(),
+        courses: courses.map((c) => ({ courseId: c._id.toString(), code: c.code, count: counts.get(c._id.toString()) ?? 0 })),
+        total: items.length,
+    };
+}
+
+// GET /api/connections
+router.get('/connections', async (req: Request, res: Response) => {
+    const userId = req.userId!;
+    const connections = await Connection.find({ userId }).sort({ connectedAt: 1 }).lean();
+    res.json(await Promise.all(connections.map((c) => connectionJson(userId, c.platform, c.connectedAt))));
+});
+
+// POST /api/connections/:platform: connects the platform and imports its assignments
+router.post('/connections/:platform', async (req: Request, res: Response) => {
+    const userId = req.userId!;
+    const platform = req.params.platform;
+    if (!isConnectablePlatform(platform)) {
+        res.status(404).json({ error: 'Unknown platform' });
+        return;
+    }
+
+    // Reconnecting keeps the original connection date, so imported due dates don't move
+    const connection = await Connection.findOneAndUpdate(
+        { userId, platform },
+        { $setOnInsert: { connectedAt: new Date() } },
+        { upsert: true, returnDocument: 'after' },
+    ).lean();
+    await importPlatform(userId, platform, connection.connectedAt);
+    await User.updateOne({ _id: userId }, { $set: { syncedAt: new Date() } });
+
+    res.json({ connection: await connectionJson(userId, platform, connection.connectedAt) });
+});
+
+// DELETE /api/connections/:platform: hides the platform's assignments (they come back on reconnect)
+router.delete('/connections/:platform', async (req: Request, res: Response) => {
+    const platform = req.params.platform;
+    if (!isConnectablePlatform(platform)) {
+        res.status(404).json({ error: 'Unknown platform' });
+        return;
+    }
+    await Connection.deleteOne({ userId: req.userId, platform });
+    res.status(204).end();
+});
+
+// GET /api/sync
+router.get('/sync', async (req: Request, res: Response) => {
+    const user = await User.findById(req.userId).select('syncedAt').lean();
+    res.json({ syncedAt: user?.syncedAt?.toISOString() ?? null });
+});
+
+// POST /api/sync: re-imports every connected platform
+router.post('/sync', async (req: Request, res: Response) => {
+    const userId = req.userId!;
+    const connections = await Connection.find({ userId }).lean();
+    for (const c of connections) await importPlatform(userId, c.platform, c.connectedAt);
+
+    const syncedAt = new Date();
+    await User.updateOne({ _id: userId }, { $set: { syncedAt } });
+    res.json({ syncedAt: syncedAt.toISOString() });
+});
+
+export default router;
