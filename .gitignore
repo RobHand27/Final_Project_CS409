@@ -1,2 +1,3 @@
 # Don't upload user's assignments
 canvas_assignments.csv
+node_modules/
