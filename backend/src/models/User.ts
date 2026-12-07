@@ -2,6 +2,7 @@ import mongoose, { type InferSchemaType } from 'mongoose';
 
 const userSchema = new mongoose.Schema(
     {
+        name: { type: String, trim: true, maxlength: 80 },
         email: { type: String, required: true, unique: true, lowercase: true, trim: true },
         // bcrypt hash (salt is embedded in the hash). Never stores the plaintext password.
         password: { type: String, required: true, select: false },
@@ -12,6 +13,9 @@ const userSchema = new mongoose.Schema(
         verificationCodeExpiresAt: { type: Date },
         verificationAttempts: { type: Number, default: 0 },
         verificationSentAt: { type: Date },
+
+        // When the user's connected platforms were last synced
+        syncedAt: { type: Date, default: null },
     },
     { timestamps: true },
 );
