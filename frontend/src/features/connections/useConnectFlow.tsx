@@ -15,8 +15,8 @@ type Flow =
 const MOCKED = import.meta.env.VITE_USE_MOCKS === 'true';
 
 /**
- * Consent → connect → result / error-with-retry, plus disconnect confirmation. Render `modals` once.
- * Canvas's consent step asks for the Canvas calendar feed link instead of a sign-in.
+ * Paste the Canvas calendar feed link → connect → result / error, plus disconnect confirmation.
+ * Render `modals` once.
  */
 export function useConnectFlow() {
   const connections = useConnections();
@@ -28,17 +28,15 @@ export function useConnectFlow() {
   const [feedUrl, setFeedUrl] = useState('');
   const [feedTouched, setFeedTouched] = useState(false);
 
-  const isCanvas = flow?.platform === 'canvas';
   const feedValid = isCanvasFeedUrl(feedUrl);
-  const canApprove = !isCanvas || feedValid;
 
   const approve = async (platform: ConnectablePlatformId) => {
-    if (platform === 'canvas' && !isCanvasFeedUrl(feedUrl)) {
+    if (!feedValid) {
       setFeedTouched(true);
       return;
     }
     try {
-      const { connection } = await connect.mutateAsync(platform === 'canvas' ? { platform, feedUrl: feedUrl.trim() } : { platform });
+      const { connection } = await connect.mutateAsync({ platform, feedUrl: feedUrl.trim() });
       setFlow({ stage: 'result', platform, connection });
     } catch (err) {
       setFlow({ stage: 'error', platform, message: errorMessage(err) });
@@ -70,97 +68,67 @@ export function useConnectFlow() {
             Connect {info?.name}
           </Modal.Title>
         </Modal.Header>
-        {isCanvas ? (
-          <Form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (flow) approve(flow.platform);
-            }}
-          >
-            <Modal.Body>
-              <p className="mb-2">Duely reads your Canvas assignments from your private Canvas calendar feed. To find the link:</p>
-              <ol className="feed-steps">
-                <li>
-                  Log in to{' '}
-                  <a href="https://canvas.illinois.edu" target="_blank" rel="noopener noreferrer">
-                    canvas.illinois.edu
-                  </a>
-                  .
-                </li>
-                <li>
-                  Click <strong>Calendar</strong> in the sidebar.
-                </li>
-                <li>
-                  Scroll down to the bottom of the page and click the orange <strong>Calendar feed</strong> link to copy the link.
-                </li>
-                <li>Paste it below so Duely can keep your assignments up to date.</li>
-              </ol>
-              <Form.Group controlId="canvas-feed-url" className="mb-3">
-                <Form.Label>Canvas calendar feed link</Form.Label>
-                <Form.Control
-                  type="url"
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  autoFocus
-                  placeholder={CANVAS_FEED_PLACEHOLDER}
-                  value={feedUrl}
-                  onChange={(e) => setFeedUrl(e.target.value)}
-                  onBlur={() => setFeedTouched(feedUrl.trim() !== '')}
-                  isInvalid={feedTouched && !feedValid}
-                  disabled={connect.isPending}
-                  aria-describedby="canvas-feed-help"
-                />
-                <Form.Control.Feedback type="invalid">
-                  That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.
-                </Form.Control.Feedback>
-              </Form.Group>
-              <div className="consent-box small" id="canvas-feed-help">
-                Duely only reads assignment names, due dates and descriptions. It never sees grades or submissions. Anyone with this link can see
-                your Canvas calendar, so don’t share it.
-                {MOCKED && <div className="text-body-secondary mt-1">The mock API checks the link but imports demo assignments.</div>}
-              </div>
-            </Modal.Body>
-            <Modal.Footer>
-              <Button variant="outline-secondary" onClick={close} disabled={connect.isPending}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={connect.isPending || !canApprove}>
-                {connect.isPending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
-                {connect.isPending ? 'Connecting…' : 'Connect Canvas'}
-              </Button>
-            </Modal.Footer>
-          </Form>
-        ) : (
-          <>
-            <Modal.Body>
-              <p className="mb-2">
-                Duely will be able to <strong>read</strong>:
-              </p>
-              <ul>
-                <li>your course list</li>
-                <li>assignment names, due dates and descriptions</li>
-              </ul>
-              <p>
-                Duely will <strong>not</strong> see grades or submissions, and cannot submit or change anything.
-              </p>
-              <div className="consent-box">
-                You’ll sign in to {info?.name} and approve read-only access.
-                {MOCKED && <div className="small text-body-secondary mt-1">This step is simulated by the mock API.</div>}
-              </div>
-            </Modal.Body>
-            <Modal.Footer>
-              <Button variant="outline-secondary" onClick={close} disabled={connect.isPending}>
-                Cancel
-              </Button>
-              <Button onClick={() => flow && approve(flow.platform)} disabled={connect.isPending}>
-                {connect.isPending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
-                {connect.isPending ? 'Connecting…' : 'Approve and connect'}
-              </Button>
-            </Modal.Footer>
-          </>
-        )}
+        <Form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (flow) approve(flow.platform);
+          }}
+        >
+          <Modal.Body>
+            <p className="mb-2">Duely reads your Canvas assignments from your private Canvas calendar feed. To find the link:</p>
+            <ol className="feed-steps">
+              <li>
+                Log in to{' '}
+                <a href="https://canvas.illinois.edu" target="_blank" rel="noopener noreferrer">
+                  canvas.illinois.edu
+                </a>
+                .
+              </li>
+              <li>
+                Click <strong>Calendar</strong> in the sidebar.
+              </li>
+              <li>
+                Scroll down to the bottom of the page and click the orange <strong>Calendar feed</strong> link to copy the link.
+              </li>
+              <li>Paste it below so Duely can keep your assignments up to date.</li>
+            </ol>
+            <Form.Group controlId="canvas-feed-url" className="mb-3">
+              <Form.Label>Canvas calendar feed link</Form.Label>
+              <Form.Control
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus
+                placeholder={CANVAS_FEED_PLACEHOLDER}
+                value={feedUrl}
+                onChange={(e) => setFeedUrl(e.target.value)}
+                onBlur={() => setFeedTouched(feedUrl.trim() !== '')}
+                isInvalid={feedTouched && !feedValid}
+                disabled={connect.isPending}
+                aria-describedby="canvas-feed-help"
+              />
+              <Form.Control.Feedback type="invalid">
+                That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.
+              </Form.Control.Feedback>
+            </Form.Group>
+            <div className="consent-box small" id="canvas-feed-help">
+              Duely only reads assignment names, due dates and descriptions. It never sees grades or submissions. Anyone with this link can see
+              your Canvas calendar, so don’t share it.
+              {MOCKED && <div className="text-body-secondary mt-1">The mock API checks the link but imports demo assignments.</div>}
+            </div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" onClick={close} disabled={connect.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={connect.isPending || !feedValid}>
+              {connect.isPending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
+              {connect.isPending ? 'Connecting…' : 'Connect Canvas'}
+            </Button>
+          </Modal.Footer>
+        </Form>
       </Modal>
 
       <Modal show={flow?.stage === 'result'} onHide={close} centered>
@@ -201,29 +169,19 @@ export function useConnectFlow() {
         </Modal.Header>
         <Modal.Body>
           <Alert variant="danger" className="mb-3">
-            {isCanvas ? 'Duely couldn’t read your Canvas calendar feed' : `${info?.name} did not respond`}, so nothing was imported. Your other
-            platforms are not affected.
+            Duely couldn’t read your Canvas calendar feed, so nothing was imported.
             {flow?.stage === 'error' && <div className="small mt-1">Details: {flow.message}</div>}
           </Alert>
           <p className="small text-body-secondary mb-0">
-            {isCanvas
-              ? 'Check that you copied the whole “Calendar feed” link from the Canvas Calendar page, then try again.'
-              : `This usually clears up on a second try. If it keeps happening, check that you can sign in at ${info?.host}.`}
+            Check that you copied the whole “Calendar feed” link from the Canvas Calendar page, then try again.
           </p>
         </Modal.Body>
         <Modal.Footer>
           <Button variant="outline-secondary" onClick={close} disabled={connect.isPending}>
             Not now
           </Button>
-          {isCanvas ? (
-            // Reopen the paste form with the link still filled in, so it can be fixed
-            <Button onClick={() => setFlow({ stage: 'consent', platform: 'canvas' })}>Check the link</Button>
-          ) : (
-            <Button onClick={() => flow && approve(flow.platform)} disabled={connect.isPending}>
-              {connect.isPending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
-              {connect.isPending ? 'Trying again…' : 'Try again'}
-            </Button>
-          )}
+          {/* Reopen the paste form with the link still filled in, so it can be fixed */}
+          <Button onClick={() => setFlow({ stage: 'consent', platform: 'canvas' })}>Check the link</Button>
         </Modal.Footer>
       </Modal>
 

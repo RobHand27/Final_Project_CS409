@@ -1,6 +1,6 @@
 import { Button, Spinner } from 'react-bootstrap';
 import type { ConnectablePlatformId, Connection } from '../../api/types';
-import { PLATFORMS, PLANNED_PLATFORMS } from '../../lib/platforms';
+import { PLATFORMS } from '../../lib/platforms';
 
 export function PlatformCard({
   platform,
@@ -39,8 +39,7 @@ export function PlatformCard({
           </>
         ) : (
           <>
-            {platform === 'canvas' && 'Paste your Canvas calendar feed link. '}
-            Assignment names, due dates and descriptions. Read-only.
+            Paste your Canvas calendar feed link. Assignment names, due dates and descriptions. Read-only.
           </>
         )}
       </p>
@@ -67,25 +66,5 @@ export function PlatformCard({
         )}
       </div>
     </article>
-  );
-}
-
-export function PlannedPlatformCards() {
-  return (
-    <>
-      {PLANNED_PLATFORMS.map((p) => (
-        <article key={p.abbr} className="platform-card is-planned" aria-disabled="true">
-          <div className="platform-card-head">
-            <span className="platform-logo" aria-hidden="true">
-              {p.abbr}
-            </span>
-            <div>
-              <h3 className="h5 mb-0">{p.name}</h3>
-              <div className="text-body-secondary small">Planned for a later version</div>
-            </div>
-          </div>
-        </article>
-      ))}
-    </>
   );
 }

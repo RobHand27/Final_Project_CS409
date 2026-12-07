@@ -623,13 +623,6 @@ $muted: #6b6b6b;
   font-size: 0.8rem;
   color: $muted;
 }
-.day-note {
-  font-size: 0.78rem;
-  color: $muted;
-}
-.is-break {
-  background-image: repeating-linear-gradient(135deg, transparent 0 10px, rgba(0, 0, 0, 0.05) 10px 11px);
-}
 
 // ---------- month ----------
 .month-head {
@@ -668,11 +661,6 @@ $muted: #6b6b6b;
   gap: 0.4rem;
   margin-bottom: 0.3rem;
   min-width: 0;
-  .day-note {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 .day-num {
   border: 0;
@@ -713,8 +701,7 @@ $muted: #6b6b6b;
   }
   .month-cell {
     padding: 0.2rem;
-    .day-tag,
-    .day-note {
+    .day-tag {
       display: none;
     }
   }
@@ -1031,12 +1018,6 @@ $muted: #6b6b6b;
   &.is-connected {
     border-color: $success;
   }
-  &.is-planned {
-    border-style: dashed;
-    border-color: #aaa;
-    color: $muted;
-    background: transparent;
-  }
 }
 .platform-card-head {
   display: flex;
@@ -1054,10 +1035,6 @@ $muted: #6b6b6b;
   background: $paper;
   font-weight: 700;
   font-size: 0.95rem;
-  .is-planned & {
-    border-style: dashed;
-    background: transparent;
-  }
 }
 .platform-card-text {
   flex: 1;
@@ -1097,37 +1074,6 @@ $muted: #6b6b6b;
   padding: 0.85rem 1rem;
   text-align: center;
   background: repeating-linear-gradient(135deg, transparent 0 10px, rgba(0, 0, 0, 0.03) 10px 11px);
-}
-.choice-list {
-  display: grid;
-  gap: 0.75rem;
-}
-.choice {
-  border: 1.5px solid #bbb;
-  border-radius: 10px;
-  padding: 0.75rem 1rem 0.75rem 2.75rem;
-  margin: 0;
-  .form-check-input {
-    margin-left: -1.75rem;
-  }
-  .form-check-label {
-    width: 100%;
-  }
-  &.is-selected {
-    background: #e8effc;
-    border-color: $primary;
-  }
-  &.is-disabled {
-    border-style: dashed;
-    color: $muted;
-  }
-}
-.syllabus-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  padding: 0.35rem 0;
 }
 
 // ---------- study plan ----------

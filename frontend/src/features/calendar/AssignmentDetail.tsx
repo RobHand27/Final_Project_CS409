@@ -60,7 +60,6 @@ export function AssignmentDetail({
           <dt>From</dt>
           <dd className="d-flex align-items-center gap-2">
             <PlatformBadge platform={a.platform} /> {platform.name}
-            {a.source && <span className="text-body-secondary small">page {a.source.page}</span>}
           </dd>
 
           <dt id="estimate-label">Time needed</dt>
@@ -88,11 +87,11 @@ export function AssignmentDetail({
 
         {(a.descriptionHtml || a.description) && (
           <section className="mb-4">
-            <h3 className="section-label">{a.source ? 'From the syllabus' : 'Description'}</h3>
+            <h3 className="section-label">Description</h3>
             {a.descriptionHtml ? (
               <RichDescription html={a.descriptionHtml} baseUrl={`https://${platform.host}/`} />
             ) : (
-              <PlainDescription text={a.source ? `“${a.description}”` : a.description} />
+              <PlainDescription text={a.description} />
             )}
           </section>
         )}
