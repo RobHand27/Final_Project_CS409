@@ -17,6 +17,8 @@ export interface AssignmentJson {
     kind: AssignmentKind;
     title: string;
     description: string;
+    /** Platform HTML for the description (unsanitized; the frontend sanitizes it). */
+    descriptionHtml: string | null;
     dueAt: string;
     url: string | null;
     estimateHours: number;
@@ -52,6 +54,7 @@ export function assignmentJson(a: WithId & {
     kind?: AssignmentKind | null;
     title: string;
     description?: string | null;
+    descriptionHtml?: string | null;
     dueAt: Date;
     url?: string | null;
     estimateHours?: number | null;
@@ -65,6 +68,7 @@ export function assignmentJson(a: WithId & {
         kind: a.kind ?? 'assignment',
         title: a.title,
         description: a.description ?? '',
+        descriptionHtml: a.descriptionHtml ?? null,
         dueAt: a.dueAt.toISOString(),
         url: a.url ?? null,
         estimateHours: a.estimateHours ?? 0,
