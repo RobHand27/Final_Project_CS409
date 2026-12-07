@@ -3,7 +3,8 @@ import { Assignment, isConnectablePlatform, type ConnectablePlatformId } from '.
 import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { User } from '../models/User.ts';
-import { importPlatform } from '../services/sync.ts';
+import { FeedError, normalizeCanvasFeedUrl } from '../services/canvasFeed.ts';
+import { fetchPlatformData, importPlatform, saveImport } from '../services/sync.ts';
 
 const router = Router();
 
@@ -29,7 +30,8 @@ router.get('/connections', async (req: Request, res: Response) => {
     res.json(await Promise.all(connections.map((c) => connectionJson(userId, c.platform, c.connectedAt))));
 });
 
-// POST /api/connections/:platform: connects the platform and imports its assignments
+// POST /api/connections/:platform { feedUrl? }: connects the platform and imports its assignments.
+// Canvas needs `feedUrl`, the student's Canvas calendar feed link.
 router.post('/connections/:platform', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const platform = req.params.platform;
@@ -38,13 +40,39 @@ router.post('/connections/:platform', async (req: Request, res: Response) => {
         return;
     }
 
-    // Reconnecting keeps the original connection date, so imported due dates don't move
+    let feedUrl: string | null = null;
+    if (platform === 'canvas') {
+        feedUrl = normalizeCanvasFeedUrl(req.body?.feedUrl);
+        if (!feedUrl) {
+            res.status(400).json({
+                error: 'That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.',
+            });
+            return;
+        }
+    }
+
+    // Reconnecting keeps the original connection date, so imported due dates and done states don't move
+    const existing = await Connection.findOne({ userId, platform }).select('connectedAt').lean();
+    const connectedAt = existing?.connectedAt ?? new Date();
+
+    // Read the platform before saving the connection, so a bad link doesn't leave a broken connection behind
+    let data;
+    try {
+        data = await fetchPlatformData({ platform, connectedAt, feedUrl });
+    } catch (err) {
+        if (err instanceof FeedError) {
+            res.status(502).json({ error: err.message });
+            return;
+        }
+        throw err;
+    }
+
     const connection = await Connection.findOneAndUpdate(
         { userId, platform },
-        { $setOnInsert: { connectedAt: new Date() } },
+        { $set: { feedUrl }, $setOnInsert: { connectedAt } },
         { upsert: true, returnDocument: 'after' },
     ).lean();
-    await importPlatform(userId, platform, connection.connectedAt);
+    await saveImport(userId, platform, data);
     await User.updateOne({ _id: userId }, { $set: { syncedAt: new Date() } });
 
     res.json({ connection: await connectionJson(userId, platform, connection.connectedAt) });
@@ -67,11 +95,19 @@ router.get('/sync', async (req: Request, res: Response) => {
     res.json({ syncedAt: user?.syncedAt?.toISOString() ?? null });
 });
 
-// POST /api/sync: re-imports every connected platform
+// POST /api/sync: re-imports every connected platform. A platform that can't be read (e.g. an
+// expired Canvas feed link) is skipped and logged, so it doesn't block the others.
 router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
-    const connections = await Connection.find({ userId }).lean();
-    for (const c of connections) await importPlatform(userId, c.platform, c.connectedAt);
+    const connections = await Connection.find({ userId }).select('+feedUrl').lean();
+    for (const c of connections) {
+        try {
+            await importPlatform(userId, c);
+        } catch (err) {
+            if (!(err instanceof FeedError)) throw err;
+            console.warn(`Sync: skipped ${c.platform} for user ${userId}: ${err.message}`);
+        }
+    }
 
     const syncedAt = new Date();
     await User.updateOne({ _id: userId }, { $set: { syncedAt } });
