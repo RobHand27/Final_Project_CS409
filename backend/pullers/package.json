@@ -4,6 +4,8 @@
   "private": true,
   "description": "Pull assignment names, due dates and descriptions from Canvas, Gradescope and PrairieLearn.",
   "main": "pull_all.js",
-  "scripts": { "pull": "node pull_all.js" },
-  "dependencies": { "playwright": "^1.48.0" }
+  "scripts": {
+    "pull": "node pull_all.js",
+    "web": "node web.js"
+  }
 }

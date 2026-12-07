@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 /*
  * Pull assignments from Canvas, Gradescope and PrairieLearn.
- * You sign in in a real browser window. Nothing is saved: the session lives in
- * memory and is discarded when the script exits.
+ * You sign in in a real Chrome window. The temporary profile is removed when
+ * the script exits.
  *
- *   npm install
- *   npx playwright install chromium
  *   node pull_all.js                                  # all three platforms
  *   node pull_all.js --platforms canvas,gradescope    # just some
  *   node pull_all.js --out assignments.json --csv assignments.csv
@@ -44,7 +42,7 @@ async function pullAll(ctx, opts = {}) {
       continue;
     }
     try {
-      await ensureLoggedIn(ctx, p);
+      await ensureLoggedIn(ctx, p, opts.loginWindowsOpened === true);
       console.log(`Pulling from ${p.name}...`);
       const records = await p.pull(ctx, opts);
       assignments.push(...records);

@@ -1,20 +1,13 @@
 // Shared helpers for all pullers.
 const fs = require("fs");
 const path = require("path");
+const { openBrowser } = require("./cdp");
 
 const DEBUG_DIR = path.join(process.cwd(), "debug");
 let DEBUG = false;
 function setDebug(v) { DEBUG = !!v; }
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-
-/** Opens a visible browser with an in-memory profile. Nothing is saved to disk. */
-async function openBrowser() {
-  const { chromium } = require("playwright"); // lazy so the parsers can be tested without it
-  const browser = await chromium.launch({ headless: false });
-  const ctx = await browser.newContext();
-  return { browser, ctx };
-}
 
 /**
  * True if the browser is signed in to `origin`: the probe page loads on the same
@@ -35,29 +28,34 @@ async function sessionActive(ctx, origin, probePath) {
   }
 }
 
-/** Opens the platform's login page and waits (up to 5 min) for the student to sign in. */
-async function ensureLoggedIn(ctx, platform, timeoutMs = 5 * 60 * 1000) {
+/** Opens a platform tab if needed, then waits up to 5 min for sign-in. */
+async function ensureLoggedIn(ctx, platform, loginWindowOpened = false, timeoutMs = 5 * 60 * 1000) {
   if (await platform.isLoggedIn(ctx)) return;
 
-  const page = await ctx.newPage();
-  try {
-    await page.goto(platform.loginUrl, { waitUntil: "domcontentloaded" });
-  } catch (err) {
-    await page.close().catch(() => {});
-    throw new Error(`Could not open ${platform.loginUrl}: ${err.message.split("\n")[0]}`);
+  let page;
+  if (loginWindowOpened) {
+    console.log(`Sign in to ${platform.name} in its open browser window: ${platform.loginUrl}`);
+  } else {
+    page = await ctx.newPage();
+    try {
+      await page.goto(platform.loginUrl, { waitUntil: "domcontentloaded" });
+    } catch (err) {
+      await page.close().catch(() => {});
+      throw new Error(`Could not open ${platform.loginUrl}: ${err.message.split("\n")[0]}`);
+    }
+    console.log(`Please sign in to ${platform.name} in the browser window...`);
   }
 
-  console.log(`Please sign in to ${platform.name} in the browser window...`);
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     await new Promise((r) => setTimeout(r, 3000));
     if (await platform.isLoggedIn(ctx)) {
-      await page.close().catch(() => {});
+      await page?.close().catch(() => {});
       console.log(`Signed in to ${platform.name}.`);
       return;
     }
   }
-  await page.close().catch(() => {});
+  await page?.close().catch(() => {});
   throw new Error(`Timed out waiting for ${platform.name} sign-in.`);
 }
 

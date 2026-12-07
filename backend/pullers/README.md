@@ -2,17 +2,18 @@
 
 Pull assignment names, due dates and descriptions from Canvas, Gradescope and
 PrairieLearn after the student signs in. Read-only. No grades or submissions are
-requested. No passwords are seen and nothing is saved to disk.
+requested, and no passwords are collected. Chrome uses a temporary profile during
+the run and removes it when finished. The CLI writes assignments.json by default.
 
 ## Run
 
-    npm install
-    npx playwright install chromium
     node pull_all.js
 
-A browser window opens for each platform that needs a sign-in (Illinois SSO / Duo
-work as normal; signing in to one may sign you in to the others). Output goes to
-assignments.json (add --csv assignments.csv for a CSV).
+Google Chrome or Chromium must be installed. A temporary Chrome profile opens directly
+to the platform login page when sign-in is needed (Illinois SSO / Duo work as normal);
+signing in to one may sign you in to the others. Output goes to assignments.json (add
+--csv assignments.csv for a CSV).
+Set `CHROME_PATH` if Chrome is installed somewhere other than its standard location.
 
 Options:
     --platforms canvas,gradescope,prairielearn   which platforms (default all)
@@ -24,6 +25,20 @@ Options:
     --tz America/Chicago  time zone for PrairieLearn / Gradescope text dates
     --canvas-url URL      default https://canvas.illinois.edu
     --debug               save the HTML of every page read into ./debug
+
+## Run from a local browser
+
+Start the local puller page:
+
+    npm run web
+
+The runner launches a temporary, managed Chrome window with the puller page already
+open. Use that window, click **Open** for each selected platform, and sign in in its
+named popup if needed. These windows share the Chrome session the pullers use. Return
+to the puller page, choose filters, and click **Run pullers**. Results appear in the
+page and can be downloaded as JSON; they are not saved on the server. The temporary
+Chrome profile is removed when you stop the local server with Ctrl+C. Set
+`PULLERS_WEB_PORT` to use a different local port.
 
 ## What gets included
 
