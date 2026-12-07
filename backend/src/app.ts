@@ -1,11 +1,15 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 dotenv.config();
 import authRouter from './routes/auth.ts';
+import assignmentsRouter from './routes/assignments.ts';
+import connectionsRouter from './routes/connections.ts';
+import planRouter from './routes/plan.ts';
+import syllabiRouter from './routes/syllabi.ts';
+import { requireAuth } from './middleware/requireAuth.ts';
 import { verifyEmailTransport } from './services/email.ts';
-// Start database instance first before running app
+import { connectDatabase, disconnectDatabase } from './db.ts';
 
 if (!process.env.JWT_SECRET) throw new Error(".env variable `JWT_SECRET` not set");
 
@@ -14,6 +18,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const app: Express = express();
 
 app.use(express.json());
+app.use(cookieParser());
 
 app.get('/', (req: Request, res: Response) => {
     res.send('Hello World!');
@@ -36,18 +41,26 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
     res.status(500).json({ error: 'Internal server error' });
 });
 
-async function main(uri: string): Promise<void> {
+async function main(): Promise<void> {
     // Connect to the database first; only start accepting requests once it succeeds
-    await mongoose.connect(uri);
-    console.log('MongoDB connected');
+    await connectDatabase();
 
     // Logs whether SMTP credentials work; doesn't block startup if they don't
     await verifyEmailTransport();
 
-    app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
+    const server = app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
+
+    // Stop cleanly on Ctrl+C so the local database shuts down with the server
+    const shutdown = async () => {
+        server.close();
+        await disconnectDatabase();
+        process.exit(0);
+    };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
 }
 
-main(MONGODB_URI).catch((err) => {
+main().catch((err) => {
     console.error('Failed to start server:', err);
     process.exit(1);
 });
