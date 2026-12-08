@@ -18,7 +18,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         res.status(401).json({ error: 'Not signed in' });
         return;
     }
-    const user = await User.findOne({ _id: session.userId, verified: true }).select('sessionVersion').lean();
+    const user = await User.findById(session.userId).select('sessionVersion').lean();
     if (!user || (user.sessionVersion ?? 0) !== session.sessionVersion) {
         clearSession(res);
         res.status(401).json({ error: 'Not signed in' });
