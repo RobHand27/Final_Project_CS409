@@ -3,6 +3,7 @@ import { AppLayout } from './components/AppLayout';
 import { PublicOnly, RequireAuth } from './components/guards';
 import { BrandMark } from './components/ui';
 import { AuthPage } from './features/auth/AuthPage';
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/signup', element: <AuthPage mode="signup" /> },
       { path: '/login', element: <AuthPage mode="login" /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
     ],
   },
   { path: '/verify', element: <VerifyEmailPage /> },

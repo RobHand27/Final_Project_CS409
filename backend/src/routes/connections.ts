@@ -100,13 +100,18 @@ router.get('/sync', async (req: Request, res: Response) => {
 router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const connections = await supportedConnections(userId).select('+feedUrl').lean();
-    for (const c of connections) {
-        try {
-            await importPlatform(userId, c);
-        } catch (err) {
-            if (!(err instanceof FeedError)) throw err;
-            console.warn(`Sync: skipped ${c.platform} for user ${userId}: ${err.message}`);
+    if (connections.length === 0) {
+        res.status(400).json({ error: 'Connect Canvas before syncing.' });
+        return;
+    }
+    try {
+        for (const connection of connections) await importPlatform(userId, connection);
+    } catch (err) {
+        if (err instanceof FeedError) {
+            res.status(502).json({ error: err.message });
+            return;
         }
+        throw err;
     }
 
     const syncedAt = new Date();

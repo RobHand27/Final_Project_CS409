@@ -55,3 +55,21 @@ export async function sendVerificationEmail(to: string, code: string): Promise<v
         html: `<p>Your Duely verification code is:</p><h2 style="letter-spacing:4px">${code}</h2><p>It expires in ${minutes} minutes.</p>`,
     });
 }
+
+async function sendPasswordEmail(to: string, subject: string, text: string, html?: string): Promise<void> {
+    const transport = getTransporter();
+    if (transport === undefined) throw new Error('SMTP is required for password recovery');
+    await transport.sendMail({ from: process.env.SMTP_FROM ?? process.env.SMTP_USER, to, subject, text, html });
+}
+
+export function sendPasswordResetEmail(to: string, code: string): Promise<void> {
+    const minutes = CODE_TTL_MS / 60_000;
+    return sendPasswordEmail(to, 'Your Duely password reset code',
+        `Your Duely password reset code is ${code}. It expires in ${minutes} minutes. If you did not request a password reset, you can ignore this email.`,
+        `<p>Your Duely password reset code is:</p><h2 style="letter-spacing:4px">${code}</h2><p>It expires in ${minutes} minutes.</p><p>If you did not request a password reset, you can ignore this email.</p>`);
+}
+
+export function sendPasswordChangedEmail(to: string): Promise<void> {
+    return sendPasswordEmail(to, 'Your Duely password was changed',
+        'Your Duely password was changed. If you did not make this change, request a password reset to recover your account.');
+}

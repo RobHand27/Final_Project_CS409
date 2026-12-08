@@ -14,9 +14,19 @@ export function hashCode(code: string): string {
     return crypto.createHash('sha256').update(code).digest('hex');
 }
 
+export function hashPasswordResetCode(email: string, code: string): string {
+    const key = process.env.JWT_SECRET;
+    if (!key) throw new Error('JWT_SECRET is required');
+    return crypto.createHmac('sha256', key).update(`password-reset\0${email}\0${code}`).digest('hex');
+}
+
 /** Constant-time comparison of a submitted code against the stored hash. */
 export function codeMatches(submitted: string, storedHash: string): boolean {
-    const a = Buffer.from(hashCode(submitted), 'hex');
+    return codeHashesMatch(hashCode(submitted), storedHash);
+}
+
+export function codeHashesMatch(submittedHash: string, storedHash: string): boolean {
+    const a = Buffer.from(submittedHash, 'hex');
     const b = Buffer.from(storedHash, 'hex');
     return a.length === b.length && crypto.timingSafeEqual(a, b);
 }

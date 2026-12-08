@@ -6,3 +6,5 @@ export const queryKeys = {
   sync: ['sync'] as const,
   planBlocks: ['plan-blocks'] as const,
 };
+
+export const logoutMutationKey = ['logout'] as const;

@@ -25,7 +25,15 @@ To use MongoDB Atlas instead, set `MONGODB_URI` to your connection string. Atlas
 If your database still has data from the old demo imports (fake PrairieLearn or Gradescope assignments, syllabus dates), remove it with `cd backend && npm run cleanup:demo`. It keeps accounts, Canvas data and real PrairieLearn/Gradescope imports, and is safe to run more than once.
 
 ### Email
-If `SMTP_HOST` is not set, verification codes are printed in the backend console instead of being emailed.
+If `SMTP_HOST` is unset, signup verification codes are printed in the backend console. Password recovery requires a working SMTP transport configured with the existing email settings. Duely sends both the reset code and the password-change notice by email.
+
+### Password recovery
+
+From the login page, choose **Forgot password?** and enter your account email. A verified account receives a six-digit code that expires in 10 minutes. You can request a new code after 60 seconds. Enter the code and confirm your new password. A successful reset signs out existing sessions and returns you to login.
+
+### Authentication rate limits behind a proxy
+
+Login allows up to 30 failed or in-flight requests per client IP in a one-minute window. A successful login releases its slot. Login and recovery limits run in each backend process and return `429` with `Retry-After` when exceeded. If deploying behind a reverse proxy, configure Express `trust proxy` for the addresses or subnets of the proxies you control and ensure the last trusted proxy replaces incoming `X-Forwarded-*` headers. Otherwise, Express rates all users coming through the same proxy as one client.
 
 ## Where the data comes from
 Duely combines Canvas, Coursera, PrairieLearn and Gradescope. Calendar feed platforms are read by the backend; the remaining sites are imported from the student's browser:
@@ -90,7 +98,9 @@ Every endpoint except `/api/auth/*` requires a signed-in session and only sees t
 | `POST /api/auth/signup` `{ name, email, password }` | |
 | `POST /api/auth/verify` `{ email, code }` | also signs the user in |
 | `POST /api/auth/resend-code` `{ email }` | |
-| `POST /api/auth/login` `{ email, password }` | |
+| `POST /api/auth/login` `{ email, password }` | returns `429` when the login rate limit is reached |
+| `POST /api/auth/forgot-password` `{ email }` | requests a reset code for a verified account and returns a generic response |
+| `POST /api/auth/reset-password` `{ email, code, password }` | consumes the code, changes the password, and revokes old sessions |
 | `POST /api/auth/logout`, `GET /api/auth/me` | |
 | `GET /api/courses`, `GET /api/assignments` | from connected calendar feeds and browser imports |
 | `PATCH /api/assignments/:id` `{ status?, estimateHours? }` | |
