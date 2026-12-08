@@ -18,6 +18,7 @@
     "dev": "tsx src/app.ts",
     "typecheck": "tsc",
     "email:test": "tsx scripts/send-test-email.ts",
+    "cleanup:demo": "tsx scripts/remove-demo-data.ts",
     "test": "npm run test"
   },
   "dependencies": {
