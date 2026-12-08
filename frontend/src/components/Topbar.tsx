@@ -7,7 +7,7 @@ import { useSyncNow, useSyncState } from '../queries/domain';
 import { relativeTime } from '../lib/dates';
 import { useNow } from '../lib/hooks';
 import { useLayout } from './AppLayout';
-import { useCurrentUser } from './guards';
+import { SECURITY_QUESTIONS_PATH, useCurrentUser } from './guards';
 import { useToast } from './ToastProvider';
 
 /** Page header: menu button (small screens), page-specific controls, then sync / help / account. */
@@ -118,6 +118,9 @@ function UserMenu() {
         </Dropdown.Header>
         <Dropdown.Item as={Link} to="/connections">
           Connections
+        </Dropdown.Item>
+        <Dropdown.Item as={Link} to={SECURITY_QUESTIONS_PATH}>
+          Security questions
         </Dropdown.Item>
         <Dropdown.Divider />
         <Dropdown.Item

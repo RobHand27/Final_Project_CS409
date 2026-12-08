@@ -24,12 +24,14 @@ To use MongoDB Atlas instead, set `MONGODB_URI` to your connection string. Atlas
 
 If your database still has data from platforms Duely no longer supports or from old syllabus imports, remove it with `cd backend && npm run cleanup:demo`. It keeps accounts and Canvas and Coursera data, and is safe to run more than once.
 
-### Email
-If `SMTP_HOST` is unset, signup verification codes are printed in the backend console. Password recovery requires a working SMTP transport configured with the existing email settings. Duely sends both the reset code and the password-change notice by email.
+### Accounts and security questions
+Duely doesn't send email. Signup accepts any `@illinois.edu` address without verifying it, and signs the new account in right away.
+
+At signup, each user picks 3 different security questions from a fixed list and answers them. Answers aren't case-sensitive, ignore extra spaces, and are stored only as bcrypt hashes. Accounts created before security questions existed are asked to set them up after they log in. Users can change their questions from the account menu; this asks for their current password.
 
 ### Password recovery
 
-From the login page, choose **Forgot password?** and enter your account email. A verified account receives a six-digit code that expires in 10 minutes. You can request a new code after 60 seconds. Enter the code and confirm your new password. A successful reset signs out existing sessions and returns you to login.
+From the login page, choose **Forgot password?** and enter your account email. Duely shows that account's 3 security questions; answer all 3 and choose a new password. A successful reset signs out existing sessions and returns you to login. After 5 wrong attempts the account can't be reset for 15 minutes. An email with no account gets a believable set of questions instead of an error, so the page doesn't reveal which accounts exist.
 
 ### Authentication rate limits behind a proxy
 
@@ -64,7 +66,7 @@ The frontend also includes an in-browser mock of the whole API ([MSW](https://ms
 | Variable | Default | Effect |
 |---|---|---|
 | `VITE_USE_MOCKS` | `false` | Serve the non-auth endpoints from the mock API instead of the backend |
-| `VITE_MOCK_AUTH` | `false` | With `VITE_USE_MOCKS=true`, also mock `/api/auth/*`, so the UI runs without the backend. The verification code is `123456`. |
+| `VITE_MOCK_AUTH` | `false` | With `VITE_USE_MOCKS=true`, also mock `/api/auth/*`, so the UI runs without the backend. |
 
 Notes on the mock API:
 - The MSW worker is committed at `frontend/public/mockServiceWorker.js`. If that file is missing, run `npx msw init public` in `frontend/`.
@@ -78,12 +80,12 @@ Every endpoint except `/api/auth/*` requires a signed-in session and only sees t
 
 | Method & path | Notes |
 |---|---|
-| `POST /api/auth/signup` `{ name, email, password }` | |
-| `POST /api/auth/verify` `{ email, code }` | also signs the user in |
-| `POST /api/auth/resend-code` `{ email }` | |
+| `GET /api/auth/security-questions` | the questions to choose from |
+| `POST /api/auth/signup` `{ name, email, password, securityAnswers }` | `@illinois.edu` addresses only. `securityAnswers` is 3 `{ questionId, answer }` with different questions. Creates the account and signs the user in |
 | `POST /api/auth/login` `{ email, password }` | returns `429` when the login rate limit is reached |
-| `POST /api/auth/forgot-password` `{ email }` | requests a reset code for a verified account and returns a generic response |
-| `POST /api/auth/reset-password` `{ email, code, password }` | consumes the code, changes the password, and revokes old sessions |
+| `POST /api/auth/forgot-password` `{ email }` | returns the account's 3 security questions (a stand-in set for unknown emails) |
+| `POST /api/auth/reset-password` `{ email, answers, password }` | all 3 answers must match. Changes the password and revokes old sessions. `400` for wrong answers, `429` while locked out |
+| `PUT /api/auth/security-questions` `{ password, securityAnswers }` | signed in; sets or replaces the user's questions. `400` with `code: "wrong_password"` if the password is wrong |
 | `POST /api/auth/logout`, `GET /api/auth/me` | |
 | `GET /api/courses`, `GET /api/assignments` | from connected Canvas and Coursera calendar feeds |
 | `PATCH /api/assignments/:id` `{ status?, estimateHours? }` | |

@@ -7,7 +7,6 @@ import assignmentsRouter from './routes/assignments.ts';
 import connectionsRouter from './routes/connections.ts';
 import planRouter from './routes/plan.ts';
 import { requireAuth } from './middleware/requireAuth.ts';
-import { verifyEmailTransport } from './services/email.ts';
 import { connectDatabase, disconnectDatabase } from './db.ts';
 
 if (!process.env.JWT_SECRET) throw new Error(".env variable `JWT_SECRET` not set");
@@ -48,9 +47,6 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 async function main(): Promise<void> {
     // Connect to the database first; only start accepting requests once it succeeds
     await connectDatabase();
-
-    // Logs whether SMTP credentials work; doesn't block startup if they don't
-    await verifyEmailTransport();
 
     const server = app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
 

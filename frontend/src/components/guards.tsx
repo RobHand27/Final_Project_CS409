@@ -5,12 +5,17 @@ import { errorMessage } from '../api/client';
 import { useMe } from '../queries/auth';
 import { FullPageSpinner } from './ui';
 
+export const SECURITY_QUESTIONS_PATH = '/account/security-questions';
+
 /** Only a same-site path is accepted as a post-login redirect. */
 export function safeNext(next: string | null): string {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/calendar/month';
 }
 
-/** Renders child routes only for a signed-in user; otherwise sends them to /login and back afterwards. */
+/**
+ * Renders child routes only for a signed-in user; otherwise sends them to /login and back afterwards.
+ * Accounts without security questions are sent to set them up first.
+ */
 export function RequireAuth() {
   const me = useMe();
   const location = useLocation();
@@ -34,6 +39,10 @@ export function RequireAuth() {
   if (!me.data) {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
+  }
+  if (!me.data.hasSecurityQuestions && location.pathname !== SECURITY_QUESTIONS_PATH) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`${SECURITY_QUESTIONS_PATH}?next=${next}`} replace />;
   }
   return <Outlet />;
 }
