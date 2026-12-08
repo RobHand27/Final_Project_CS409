@@ -28,6 +28,11 @@ const jwtSecret = 'only-for-the-isolated-password-recovery-tests';
 const oldPassword = 'Bright$Horizon29';
 const newPassword = 'Cobalt!Forest53';
 const outbox: SendMailOptions[] = [];
+const mailer = {
+    async sendMail(message: SendMailOptions) {
+        outbox.push(message);
+    },
+};
 let database: MongoMemoryServer | undefined;
 let server: Server | undefined;
 let baseUrl: string;
@@ -39,11 +44,7 @@ before(async () => {
     process.env.SMTP_USER = 'mailer@example.test';
     process.env.SMTP_PASS = 'test-only';
     process.env.SMTP_FROM = 'mailer@example.test';
-    mock.method(nodemailer, 'createTransport', () => ({
-        async sendMail(message: SendMailOptions) {
-            outbox.push(message);
-        },
-    }));
+    mock.method(nodemailer, 'createTransport', () => mailer);
 
     database = await MongoMemoryServer.create();
     await mongoose.connect(database.getUri(), { dbName: 'duely_password_recovery_test' });
@@ -127,6 +128,31 @@ test('requests use one generic response and concurrent requests respect the rese
     await User.updateOne({ email }, { $set: { passwordResetSentAt: new Date(Date.now() - RESEND_COOLDOWN_MS) } });
     assert.equal((await post('forgot-password', { email })).status, 200);
     await mailText(email, resetSubject, 2);
+});
+
+test('a failed reset email clears the issuance and allows an immediate retry', { timeout: 5000 }, async (t) => {
+    const email = 'mail-failure@example.test';
+    await User.create({ email, password: oldPasswordHash, verified: true });
+    t.mock.method(mailer, 'sendMail', async () => { throw new Error('SMTP unavailable'); }, { times: 1 });
+    const deliveryFailed = Promise.withResolvers<void>();
+    t.mock.method(console, 'error', (message: string) => {
+        if (message === 'Failed to send a password reset code') deliveryFailed.resolve();
+    });
+
+    const first = await post('forgot-password', { email }, 7);
+    assert.equal(first.status, 200);
+    const generic = await first.json();
+    await deliveryFailed.promise;
+    const saved = await User.findOne({ email }).select('+passwordResetCodeHash').orFail();
+    assert.equal(saved.passwordResetCodeHash, undefined);
+    assert.equal(saved.passwordResetCodeExpiresAt, undefined);
+    assert.equal(saved.passwordResetAttempts, undefined);
+    assert.equal(saved.passwordResetSentAt, undefined);
+
+    const retry = await post('forgot-password', { email }, 7);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), generic);
+    assert.match(await mailText(email, resetSubject), /\b\d{6}\b/);
 });
 
 test('only one concurrent reset succeeds, revokes old sessions, and preserves account data', async () => {

@@ -270,6 +270,8 @@ function limitAuthRequests(maxRequests: number, { skipSuccessful = false } = {})
 async function sendResetCode(email: string): Promise<void> {
     const code = generateCode();
     const now = Date.now();
+    const passwordResetCodeHash = hashPasswordResetCode(email, code);
+    const passwordResetSentAt = new Date(now);
     const result = await User.updateOne(
         {
             email,
@@ -281,14 +283,24 @@ async function sendResetCode(email: string): Promise<void> {
         },
         {
             $set: {
-                passwordResetCodeHash: hashPasswordResetCode(email, code),
+                passwordResetCodeHash,
                 passwordResetCodeExpiresAt: new Date(now + CODE_TTL_MS),
                 passwordResetAttempts: 0,
-                passwordResetSentAt: new Date(now),
+                passwordResetSentAt,
             },
         },
     );
-    if (result.modifiedCount === 1) await sendPasswordResetEmail(email, code);
+    if (result.modifiedCount !== 1) return;
+
+    try {
+        await sendPasswordResetEmail(email, code);
+    } catch (err) {
+        await User.updateOne(
+            { email, passwordResetCodeHash, passwordResetSentAt },
+            { $unset: { passwordResetCodeHash: '', passwordResetCodeExpiresAt: '', passwordResetAttempts: '', passwordResetSentAt: '' } },
+        );
+        throw err;
+    }
 }
 
 // POST /api/auth/forgot-password { email }
