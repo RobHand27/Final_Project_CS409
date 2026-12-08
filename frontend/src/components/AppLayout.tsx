@@ -29,7 +29,7 @@ export function AppLayout() {
         >
           <Offcanvas.Header closeButton>
             <Offcanvas.Title as="div">
-              <BrandMark to="/calendar" onClick={() => setMenuOpen(false)} />
+              <BrandMark />
             </Offcanvas.Title>
           </Offcanvas.Header>
           <Offcanvas.Body>

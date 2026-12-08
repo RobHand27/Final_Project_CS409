@@ -52,17 +52,6 @@ $muted: #6b6b6b;
   font-weight: 700;
   font-size: 1.5rem;
   color: $ink;
-  text-decoration: none;
-}
-a.brand {
-  border-radius: 6px;
-  &:hover {
-    color: $ink;
-  }
-  &:focus-visible {
-    outline: 3px solid $primary;
-    outline-offset: 3px;
-  }
 }
 .brand-lg {
   font-size: 2.1rem;
@@ -76,10 +65,6 @@ a.brand {
   border-radius: 0.35em;
   font-size: 0.75em;
   background: #fff;
-  flex: none;
-  // Drop the inherited 1.5 line-height and trim to the cap height so the "D" sits optically centered
-  line-height: 1;
-  text-box: trim-both cap alphabetic;
 }
 
 // ---------- shared bits ----------
@@ -386,6 +371,7 @@ a.brand {
   &.active {
     background: #fff;
     border-color: #444;
+    border-left: 6px solid $primary;
     font-weight: 700;
   }
 }
@@ -521,7 +507,8 @@ a.brand {
   min-width: 0;
   overflow: hidden;
   text-align: left;
-  border: 2px solid var(--course-color);
+  border: 1.5px solid #444;
+  border-left: 5px solid var(--course-color);
   border-radius: 6px;
   background: #fff;
   color: $ink;
@@ -538,6 +525,7 @@ a.brand {
   }
   &.is-done {
     border-color: #bbb;
+    border-left-color: #bbb;
     color: #888;
     .chip-title,
     .chip-course {
@@ -546,6 +534,7 @@ a.brand {
   }
   &.is-overdue {
     background: #fde8e6;
+    border-color: $danger;
     .chip-time {
       color: $danger;
       font-weight: 600;
@@ -617,7 +606,8 @@ a.brand {
   display: block;
   width: 100%;
   text-align: left;
-  border: 2px dashed var(--course-color);
+  border: 1.5px dashed #555;
+  border-left: 5px solid var(--course-color);
   border-radius: 6px;
   background: #fff;
   color: $ink;
@@ -718,7 +708,7 @@ a.brand {
   .month-cell .assignment-chip {
     padding: 0.05rem 0.2rem;
     font-size: 0.62rem;
-    border-width: 1.5px;
+    border-left-width: 4px;
     .chip-time,
     .chip-title,
     .platform-badge {
@@ -783,7 +773,7 @@ a.brand {
   font-weight: 700;
   border-bottom: 1.5px solid #444;
   padding-bottom: 0.35rem;
-  margin: 1.5rem 0 0.5rem;
+  margin: 1.5rem 0 0;
   &.is-overdue {
     color: $danger;
     border-color: $danger;
@@ -794,9 +784,8 @@ a.brand {
   align-items: center;
   gap: 0.85rem;
   padding: 0.65rem 0.75rem;
-  border: 2px solid var(--course-color);
-  border-radius: 6px;
-  margin-bottom: 0.4rem;
+  border-bottom: 1px dashed #bbb;
+  border-left: 6px solid var(--course-color);
   background: #fff;
   &.is-done {
     .list-row-title {
@@ -847,7 +836,8 @@ a.brand {
   }
 }
 .detail-head {
-  border: 2px solid var(--course-color);
+  border-left: 6px solid var(--course-color);
+  border-bottom: 1.5px solid #444;
   align-items: flex-start;
 }
 .detail-facts {
@@ -1153,7 +1143,8 @@ a.brand {
 .plan-block {
   min-width: 0;
   overflow-wrap: anywhere;
-  border: 2px dashed var(--course-color);
+  border: 1.5px dashed #555;
+  border-left: 5px solid var(--course-color);
   border-radius: 8px;
   padding: 0.5rem 0.6rem;
   background: #fff;

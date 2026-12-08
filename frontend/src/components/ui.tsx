@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
-import { Link } from 'react-router';
 import type { Course, PlatformId } from '../api/types';
 import { errorMessage } from '../api/client';
 import { formatHours } from '../lib/dates';
@@ -92,23 +91,13 @@ export function HourStepper({
   );
 }
 
-/** Logo + wordmark. Pass `to` to make the whole thing a link (used in the app shell to return to the calendar). */
-export function BrandMark({ size = 'md', to, onClick }: { size?: 'md' | 'lg'; to?: string; onClick?: () => void }) {
-  const className = `brand ${size === 'lg' ? 'brand-lg' : ''}`;
-  const content = (
-    <>
+export function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
+  return (
+    <span className={`brand ${size === 'lg' ? 'brand-lg' : ''}`}>
       <span className="brand-mark" aria-hidden="true">
         D
       </span>
       <span>Duely</span>
-    </>
+    </span>
   );
-  if (to) {
-    return (
-      <Link to={to} onClick={onClick} className={className} aria-label="Duely, go to calendar">
-        {content}
-      </Link>
-    );
-  }
-  return <span className={className}>{content}</span>;
 }
