@@ -28,7 +28,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   return (
     <div className="sidebar-inner">
       <div className="d-none d-lg-block mb-4">
-        <BrandMark />
+        <BrandMark to="/calendar" onClick={onNavigate} />
       </div>
 
       <nav aria-label="Main">
