@@ -2,8 +2,9 @@ import { Assignment, CONNECTABLE_PLATFORMS, type ConnectablePlatformId, type Fee
 import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { fetchCanvasFeed, FeedError, type PlatformData } from './canvasFeed.ts';
+import { fetchCourseraFeed } from './courseraFeed.ts';
 
-/** What the importer needs to know about a feed connection. `feedUrl` is required for Canvas. */
+/** What the importer needs to know about a feed connection. `feedUrl` is required for feed platforms. */
 export interface ImportSource {
     platform: FeedPlatformId;
     connectedAt: Date;
@@ -11,13 +12,13 @@ export interface ImportSource {
 }
 
 /**
- * Reads a feed platform's current data. Canvas is the only one, read from its calendar feed.
+ * Reads a feed platform's current data from its calendar feed.
  * Browser-import platforms (PrairieLearn, Gradescope) are never read by the server: they only change
  * when the student runs the import again.
  */
-export async function fetchPlatformData({ connectedAt, feedUrl }: ImportSource): Promise<PlatformData> {
-    if (!feedUrl) throw new FeedError('Canvas needs its calendar feed link. Disconnect and connect Canvas again.');
-    return fetchCanvasFeed(feedUrl, connectedAt);
+export async function fetchPlatformData({ platform, connectedAt, feedUrl }: ImportSource): Promise<PlatformData> {
+    if (!feedUrl) throw new FeedError(`${platform === 'canvas' ? 'Canvas' : 'Coursera'} needs its calendar feed link. Disconnect and connect again.`);
+    return platform === 'canvas' ? fetchCanvasFeed(feedUrl, connectedAt) : fetchCourseraFeed(feedUrl, connectedAt);
 }
 
 /**

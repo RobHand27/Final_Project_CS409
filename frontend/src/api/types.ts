@@ -6,8 +6,8 @@ export interface User {
   name: string;
 }
 
-/** Where assignments come from. Canvas is read from its calendar feed; the others are imported from the student's browser. */
-export type FeedPlatformId = 'canvas';
+/** Where assignments come from. Calendar-feed platforms are read by the server; the others are browser imports. */
+export type FeedPlatformId = 'canvas' | 'coursera';
 export type ImportPlatformId = 'prairielearn' | 'gradescope';
 export type PlatformId = FeedPlatformId | ImportPlatformId;
 export type ConnectablePlatformId = PlatformId;

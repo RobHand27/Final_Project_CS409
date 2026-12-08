@@ -12,6 +12,7 @@ const STORAGE_KEY = 'duely-mock-db-v2';
 export const COURSES: Course[] = [
   { id: 'cs409', code: 'CS 409', title: 'The Art of Web Programming', color: '#c8571b' },
   { id: 'phys212', code: 'PHYS 212', title: 'University Physics: Elec & Mag', color: '#8a4fd0' },
+  { id: 'coursera-learning', code: 'Learning How to Learn', title: 'Learning How to Learn', color: '#3b6fd8' },
 ];
 
 interface Seed {
@@ -36,10 +37,12 @@ const SEEDS: Seed[] = [
   { id: 'cs409-final-proto', courseId: 'cs409', platform: 'canvas', title: 'Final Project: Prototypes', description: 'Submit wireframes and a clickable prototype for your final project.', dayOffset: 7, time: [14, 0], estimateHours: 3 },
   { id: 'phys212-hw12', courseId: 'phys212', platform: 'canvas', title: 'Homework 12', description: 'Faraday’s law. 10 problems.', dayOffset: 21, time: [8, 0], estimateHours: 3 },
   { id: 'cs409-final-demo', courseId: 'cs409', platform: 'canvas', title: 'Final Project: Demo', description: 'Present your final project to course staff.', dayOffset: 28, time: [14, 0], estimateHours: 2 },
+  { id: 'coursera-week-1', courseId: 'coursera-learning', platform: 'coursera', title: 'Week 1 quiz', description: 'Complete the first Coursera course quiz.', dayOffset: 4, time: [23, 59], estimateHours: 1 },
 ];
 
 const URL_BASES: Record<FeedPlatformId, string> = {
   canvas: 'https://canvas.illinois.edu/courses/61234/assignments/',
+  coursera: 'https://www.coursera.org/learn/learning-how-to-learn/assignment/',
 };
 
 function at(dayOffset: number, [hours, minutes]: [number, number]): Date {

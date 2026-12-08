@@ -47,8 +47,8 @@ export function ConnectPlatformsPage() {
         <Stepper current={1} />
         <h1 className="h2 mt-4">Where are your assignments, {firstName}?</h1>
         <p className="lead-text">
-          Connect Canvas by pasting your Canvas calendar feed link; we’ll show you where to find it. You can also import from PrairieLearn and
-          Gradescope now or later. Duely only reads assignment names, due dates and descriptions, and you can disconnect at any time.
+          Connect Canvas or Coursera by pasting a calendar feed link; we’ll show you where to find it. You can also import from PrairieLearn and
+          Gradescope now or later. Duely only reads assignment names and due dates, and you can disconnect at any time.
         </p>
 
         {flow.connections.isPending ? (

@@ -1,8 +1,8 @@
 # Duely
 
-Every Canvas, PrairieLearn and Gradescope due date, on one calendar, with a study plan.
+Every Canvas, Coursera, PrairieLearn and Gradescope due date, on one calendar, with a study plan.
 
-- `backend/`: Express 5 + Mongoose API (accounts and sessions, courses, assignments, the Canvas connection, PrairieLearn/Gradescope imports, study plans)
+- `backend/`: Express 5 + Mongoose API (accounts and sessions, courses, assignments, calendar feeds, browser imports, study plans)
 - `frontend/`: Vite + React 19 + TypeScript, React Router, TanStack Query, React-Bootstrap
 
 ## Requirements
@@ -28,11 +28,12 @@ If your database still has data from the old demo imports (fake PrairieLearn or 
 If `SMTP_HOST` is not set, verification codes are printed in the backend console instead of being emailed.
 
 ## Where the data comes from
-Duely combines Canvas, PrairieLearn and Gradescope. None of them gives us API access, so each is read in the way that works:
+Duely combines Canvas, Coursera, PrairieLearn and Gradescope. Calendar feed platforms are read by the backend; the remaining sites are imported from the student's browser:
 
 | Platform | How | Stays up to date |
 |---|---|---|
 | Canvas | the student's private calendar feed (`.ics`), read by the backend | yes, on every sync |
+| Coursera | the student's private calendar link (`.ics`/calendar), read by the backend | yes, on every sync |
 | PrairieLearn, Gradescope | the student's own browser reads the site while signed in and sends the result to Duely (see below) | when the student imports again |
 
 ### Canvas calendar feed
@@ -47,6 +48,11 @@ The backend (`backend/src/services/canvasFeed.ts`) only accepts `https://canvas.
 
 Everything a student changes (done, estimates, plans) is saved in MongoDB, and re-syncs never overwrite it.
 
+### Coursera calendar feed
+Coursera provides a calendar link for learner due dates. Follow the [Coursera calendar instructions](https://www.coursera.support/s/article/learner-000001381?language=en_US), copy the calendar URL, and paste it into Duely when connecting Coursera. This link may be a Coursera learner-calendar API URL rather than a file ending in `.ics`; Duely upgrades Coursera's legacy HTTP calendar URL to HTTPS before fetching. Other accepted links must use HTTPS and a Coursera calendar or ICS path. The ICS events are read when connected and on sync, and the private feed link is stored on the connection without returning it to the browser. The event summary, due date, course link/name and description (when present) become a calendar assignment. Already-due items start out done; new items get a 1-hour estimate.
+
+The feed link can grant access to calendar data, so keep it private. Disconnecting Coursera removes its assignments from view; reconnecting or syncing preserves student-edited done states and estimates.
+
 ### PrairieLearn and Gradescope (browser import)
 Neither site has a feed or an API we can use, and a page on our domain can't read their pages (same-origin policy, and their cookies aren't ours). So the read happens inside the student's own browser, where the signed-in session already exists:
 
@@ -59,7 +65,7 @@ Neither site has a feed or an API we can use, and a page on our domain can't rea
 Notes:
 - The script reads each site's HTML, so it can break when the site changes its markup. Only the matching `parse…` function in the script needs to change, and `frontend/public/duely-import.user.js` is the only place to look. The PrairieLearn reader is the most fragile: assessment due dates are shown as text like "100% until 11:59 PM, Tue, Sep 10" with no year or time zone, so Duely assumes the nearest year and the browser's time zone.
 - Imported assignments are matched by id on every import, so student edits (done, estimates, plans) are kept. Items that disappear from the site are not removed.
-- To add another site (Coursera, SmartPhysics, …): add its id to `IMPORT_PLATFORMS` (`backend/src/models/Assignment.ts`) and `IMPORT_HOSTS` (`browserImport.ts`), the frontend `ImportPlatformId` type and `lib/platforms.ts`, then add an adapter and an `@match` line in the script.
+- To add another browser-import site (SmartPhysics, …): add its id to `IMPORT_PLATFORMS` (`backend/src/models/Assignment.ts`) and `IMPORT_HOSTS` (`browserImport.ts`), the frontend `ImportPlatformId` type and `lib/platforms.ts`, then add an adapter and an `@match` line in the script.
 - Allowed hosts live in three places (backend `IMPORT_HOSTS`, frontend `lib/platforms.ts`, the script's `@match` lines). Add your school's PrairieLearn address to all three if it isn't there yet.
 
 ## Mock API
@@ -74,7 +80,7 @@ Notes on the mock API:
 - The MSW worker is committed at `frontend/public/mockServiceWorker.js`. If that file is missing, run `npx msw init public` in `frontend/`.
 - Mock changes are saved in `localStorage`. Run `duelyResetMocks()` in the browser console to start over.
 - The first Canvas connection attempt after each page load fails on purpose, so you can try the error and retry flow.
-- Connecting Canvas checks the format of the pasted feed link, but then imports demo Canvas assignments instead of reading the feed.
+- Connecting Canvas or Coursera checks the pasted feed link, but then uses demo assignments instead of reading the feed.
 - PrairieLearn and Gradescope imports are kept as sent (in `localStorage`), so the import script works against the mock API too.
 - The request and response shapes are in `frontend/src/api/endpoints.ts` and `frontend/src/api/types.ts`; the backend returns the same shapes.
 
@@ -88,11 +94,11 @@ Every endpoint except `/api/auth/*` requires a signed-in session and only sees t
 | `POST /api/auth/resend-code` `{ email }` | |
 | `POST /api/auth/login` `{ email, password }` | |
 | `POST /api/auth/logout`, `GET /api/auth/me` | |
-| `GET /api/courses`, `GET /api/assignments` | from the connected Canvas feed |
+| `GET /api/courses`, `GET /api/assignments` | from connected calendar feeds and browser imports |
 | `PATCH /api/assignments/:id` `{ status?, estimateHours? }` | |
-| `GET /api/connections`, `POST /api/connections/canvas` `{ feedUrl }`, `DELETE /api/connections/canvas` | `POST` is for `canvas` only. `feedUrl` is required (400 if it isn't a Canvas feed link, 502 if Canvas can't be read). Disconnecting hides the Canvas assignments; reconnecting restores them with your edits |
+| `GET /api/connections`, `POST /api/connections/:platform` `{ feedUrl }`, `DELETE /api/connections/:platform` | `canvas` and `coursera`: `feedUrl` is required (400 if invalid, 502 if the feed can't be read). Disconnecting hides assignments; reconnecting restores them with your edits |
 | `POST /api/connections/:platform/import` `{ courses, items }` | `prairielearn` or `gradescope` only: saves assignments read by the student's browser (400 if the data is invalid or has no assignments). Connects the platform. `DELETE /api/connections/:platform` disconnects it like Canvas |
-| `GET /api/sync`, `POST /api/sync` | re-reads the Canvas feed, keeping status and estimates. A feed that can't be read is skipped (and logged) |
+| `GET /api/sync`, `POST /api/sync` | re-reads connected Canvas and Coursera feeds, keeping status and estimates. A feed that can't be read is skipped (and logged) |
 | `GET /api/plan/blocks`, `POST /api/plan/suggest`, `POST /api/plan` `{ from, to, blocks }` | `suggest` returns an unsaved draft; `POST /api/plan` replaces the saved plan for those days |
 
 ## Frontend scripts

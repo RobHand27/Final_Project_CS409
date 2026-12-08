@@ -4,7 +4,7 @@ import type { ConnectablePlatformId, Connection, ImportPlatformId } from '../../
 import { errorMessage } from '../../api/client';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useToast } from '../../components/ToastProvider';
-import { CANVAS_FEED_PLACEHOLDER, isCanvasFeedUrl, isImportPlatform, PLATFORMS } from '../../lib/platforms';
+import { CANVAS_FEED_PLACEHOLDER, isCanvasFeedUrl, isCourseraFeedUrl, isImportPlatform, PLATFORMS } from '../../lib/platforms';
 import { useConnectPlatform, useConnections, useDisconnectPlatform } from '../../queries/domain';
 import { ImportModal } from './ImportModal';
 
@@ -17,7 +17,7 @@ type Flow =
 const MOCKED = import.meta.env.VITE_USE_MOCKS === 'true';
 
 /**
- * Canvas: paste the calendar feed link → connect → result / error.
+ * Canvas and Coursera: paste the calendar feed link → connect → result / error.
  * PrairieLearn and Gradescope: open the site and import with the browser script (ImportModal) → result.
  * Plus disconnect confirmation. Render `modals` once.
  */
@@ -31,7 +31,9 @@ export function useConnectFlow() {
   const [feedUrl, setFeedUrl] = useState('');
   const [feedTouched, setFeedTouched] = useState(false);
 
-  const feedValid = isCanvasFeedUrl(feedUrl);
+  const feedValid = flow?.stage === 'consent' && (
+    flow.platform === 'canvas' ? isCanvasFeedUrl(feedUrl) : isCourseraFeedUrl(feedUrl)
+  );
 
   const approve = async (platform: ConnectablePlatformId) => {
     if (!feedValid) {
@@ -87,46 +89,61 @@ export function useConnectFlow() {
           }}
         >
           <Modal.Body>
-            <p className="mb-2">Duely reads your Canvas assignments from your private Canvas calendar feed. To find the link:</p>
-            <ol className="feed-steps">
-              <li>
-                Log in to{' '}
-                <a href="https://canvas.illinois.edu" target="_blank" rel="noopener noreferrer">
-                  canvas.illinois.edu
-                </a>
-                .
-              </li>
-              <li>
-                Click <strong>Calendar</strong> in the sidebar.
-              </li>
-              <li>
-                Scroll down to the bottom of the page and click the orange <strong>Calendar feed</strong> link to copy the link.
-              </li>
-              <li>Paste it below so Duely can keep your assignments up to date.</li>
-            </ol>
-            <Form.Group controlId="canvas-feed-url" className="mb-3">
-              <Form.Label>Canvas calendar feed link</Form.Label>
+            {flow?.stage === 'consent' && flow.platform === 'canvas' ? (
+              <>
+                <p className="mb-2">Duely reads your Canvas assignments from your private Canvas calendar feed. To find the link:</p>
+                <ol className="feed-steps">
+                  <li>
+                    Log in to{' '}
+                    <a href="https://canvas.illinois.edu" target="_blank" rel="noopener noreferrer">
+                      canvas.illinois.edu
+                    </a>
+                    .
+                  </li>
+                  <li>Click <strong>Calendar</strong> in the sidebar.</li>
+                  <li>Scroll to the bottom and click the orange <strong>Calendar feed</strong> link to copy it.</li>
+                  <li>Paste it below so Duely can keep your assignments up to date.</li>
+                </ol>
+              </>
+            ) : (
+              <>
+                <p className="mb-2">Duely reads your Coursera due dates from the calendar link provided by Coursera.</p>
+                <ol className="feed-steps">
+                  <li>
+                    Sign into Coursera and navigate to {' '}
+                    <a href="https://www.coursera.org/account-settings?tab=Calendar" target="_blank" rel="noopener noreferrer">
+                      Coursera calendar settings
+                    </a>{' '}
+                    . Then click on Google Calendar and copy the link below the “Add calendar” in the pop up box.
+                  </li>
+                  <li>Paste the calendar link below. Coursera’s legacy http link is upgraded to https before Duely fetches it. The private link is stored securely and never shown again.</li>
+                </ol>
+              </>
+            )}
+            <Form.Group controlId="platform-feed-url" className="mb-3">
+              <Form.Label>{info?.name} calendar feed link</Form.Label>
               <Form.Control
                 type="url"
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
                 autoFocus
-                placeholder={CANVAS_FEED_PLACEHOLDER}
+                placeholder={flow?.stage === 'consent' && flow.platform === 'canvas' ? CANVAS_FEED_PLACEHOLDER : 'https://www.coursera.org/...'}
                 value={feedUrl}
                 onChange={(e) => setFeedUrl(e.target.value)}
                 onBlur={() => setFeedTouched(feedUrl.trim() !== '')}
                 isInvalid={feedTouched && !feedValid}
                 disabled={connect.isPending}
-                aria-describedby="canvas-feed-help"
+                aria-describedby="platform-feed-help"
               />
               <Form.Control.Feedback type="invalid">
-                That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.
+                {flow?.stage === 'consent' && flow.platform === 'canvas'
+                  ? 'That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.'
+                  : 'Use a Coursera calendar link or .ics file URL.'}
               </Form.Control.Feedback>
             </Form.Group>
-            <div className="consent-box small" id="canvas-feed-help">
-              Duely only reads assignment names, due dates and descriptions. It never sees grades or submissions. Anyone with this link can see
-              your Canvas calendar, so don’t share it.
+            <div className="consent-box small" id="platform-feed-help">
+              Duely only reads assignment names and due dates. It never submits or changes anything. Treat this private calendar link like a password.
               {MOCKED && <div className="text-body-secondary mt-1">The mock API checks the link but imports demo assignments.</div>}
             </div>
           </Modal.Body>
@@ -136,7 +153,7 @@ export function useConnectFlow() {
             </Button>
             <Button type="submit" disabled={connect.isPending || !feedValid}>
               {connect.isPending && <Spinner size="sm" className="me-2" aria-hidden="true" />}
-              {connect.isPending ? 'Connecting…' : 'Connect Canvas'}
+              {connect.isPending ? 'Connecting…' : `Connect ${info?.name ?? 'platform'}`}
             </Button>
           </Modal.Footer>
         </Form>
@@ -184,11 +201,11 @@ export function useConnectFlow() {
         </Modal.Header>
         <Modal.Body>
           <Alert variant="danger" className="mb-3">
-            Duely couldn’t read your Canvas calendar feed, so nothing was imported.
+            Duely couldn’t read your {info?.name} calendar feed, so nothing was imported.
             {flow?.stage === 'error' && <div className="small mt-1">Details: {flow.message}</div>}
           </Alert>
           <p className="small text-body-secondary mb-0">
-            Check that you copied the whole “Calendar feed” link from the Canvas Calendar page, then try again.
+            Check that you copied the whole calendar link from {info?.name}, then try again.
           </p>
         </Modal.Body>
         <Modal.Footer>
@@ -196,7 +213,7 @@ export function useConnectFlow() {
             Not now
           </Button>
           {/* Reopen the paste form with the link still filled in, so it can be fixed */}
-          <Button onClick={() => setFlow({ stage: 'consent', platform: 'canvas' })}>Check the link</Button>
+          <Button onClick={() => flow?.stage === 'error' && setFlow({ stage: 'consent', platform: flow.platform })}>Check the link</Button>
         </Modal.Footer>
       </Modal>
 

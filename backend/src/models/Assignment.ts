@@ -1,7 +1,7 @@
 import mongoose, { type InferSchemaType } from 'mongoose';
 
-/** Platforms the server reads itself, from a private calendar feed link (Canvas). */
-export const FEED_PLATFORMS = ['canvas'] as const;
+/** Platforms the server reads itself, from a private calendar feed link. */
+export const FEED_PLATFORMS = ['canvas', 'coursera'] as const;
 /**
  * Platforms with no API or feed we can use. The student's own browser reads them while signed in
  * (the Duely import script) and posts the result to `POST /api/connections/:platform/import`.

@@ -42,7 +42,7 @@ export function PlatformCard({
           imported ? (
             <>Import your due dates from {info.name} with a small browser script while you’re signed in. Names and due dates only. Read-only.</>
           ) : (
-            <>Paste your Canvas calendar feed link. Assignment names, due dates and descriptions. Read-only.</>
+            <>Paste your {info.name} calendar link. Assignment names and due dates. Read-only.</>
           )
         )}
       </p>
