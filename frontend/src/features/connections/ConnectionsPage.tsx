@@ -17,13 +17,13 @@ export function ConnectionsPage() {
       <main className="page-body">
         <section aria-labelledby="platforms-title">
           <h2 className="h4" id="platforms-title">
-            Canvas
+            Calendar feeds
           </h2>
-          <p className="text-body-secondary">Duely reads assignment names, due dates and descriptions. It never submits or changes anything.</p>
+          <p className="text-body-secondary">Duely reads assignment names and due dates from Canvas and Coursera. It never submits or changes anything.</p>
           {flow.connections.isPending ? (
             <FullPageSpinner label="Loading your connection…" />
           ) : flow.connections.isError ? (
-            <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your Canvas connection" />
+            <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your connections" />
           ) : (
             <div className="platform-grid">
               {CONNECTABLE_PLATFORMS.map((p) => (

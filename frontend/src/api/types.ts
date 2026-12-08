@@ -6,8 +6,8 @@ export interface User {
   name: string;
 }
 
-/** Where assignments come from. Duely only reads Canvas (through its calendar feed). */
-export type PlatformId = 'canvas';
+/** Calendar-feed platforms Duely reads directly. */
+export type PlatformId = 'canvas' | 'coursera';
 export type ConnectablePlatformId = PlatformId;
 
 export interface Course {

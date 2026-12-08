@@ -1,13 +1,19 @@
 import mongoose, { type InferSchemaType } from 'mongoose';
 
-/** Where assignments come from. Duely only reads Canvas (through its calendar feed). */
-export const PLATFORMS = ['canvas'] as const;
+/** Platforms the server reads itself from private calendar feed links. */
+export const FEED_PLATFORMS = ['canvas', 'coursera'] as const;
+export const PLATFORMS = FEED_PLATFORMS;
 export const CONNECTABLE_PLATFORMS = PLATFORMS;
 export type PlatformId = (typeof PLATFORMS)[number];
 export type ConnectablePlatformId = (typeof CONNECTABLE_PLATFORMS)[number];
+export type FeedPlatformId = (typeof FEED_PLATFORMS)[number];
 
 export const ASSIGNMENT_KINDS = ['assignment', 'exam', 'deadline'] as const;
 export type AssignmentKind = (typeof ASSIGNMENT_KINDS)[number];
+
+export function isFeedPlatform(value: unknown): value is FeedPlatformId {
+    return typeof value === 'string' && (FEED_PLATFORMS as readonly string[]).includes(value);
+}
 
 export function isConnectablePlatform(value: unknown): value is ConnectablePlatformId {
     return typeof value === 'string' && (CONNECTABLE_PLATFORMS as readonly string[]).includes(value);

@@ -1,19 +1,20 @@
-import { Assignment, CONNECTABLE_PLATFORMS, type ConnectablePlatformId, type PlatformId } from '../models/Assignment.ts';
+import { Assignment, CONNECTABLE_PLATFORMS, type ConnectablePlatformId, type FeedPlatformId, type PlatformId } from '../models/Assignment.ts';
 import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { fetchCanvasFeed, FeedError, type PlatformData } from './canvasFeed.ts';
+import { fetchCourseraFeed } from './courseraFeed.ts';
 
-/** What the importer needs to know about a connection. `feedUrl` is required for Canvas. */
+/** What the importer needs to know about a calendar-feed connection. */
 export interface ImportSource {
-    platform: ConnectablePlatformId;
+    platform: FeedPlatformId;
     connectedAt: Date;
     feedUrl?: string | null;
 }
 
-/** Reads a platform's current data. Canvas is the only platform, read from its calendar feed. */
-export async function fetchPlatformData({ connectedAt, feedUrl }: ImportSource): Promise<PlatformData> {
-    if (!feedUrl) throw new FeedError('Canvas needs its calendar feed link. Disconnect and connect Canvas again.');
-    return fetchCanvasFeed(feedUrl, connectedAt);
+/** Reads a platform's current data from its calendar feed. */
+export async function fetchPlatformData({ platform, connectedAt, feedUrl }: ImportSource): Promise<PlatformData> {
+    if (!feedUrl) throw new FeedError(`${platform === 'canvas' ? 'Canvas' : 'Coursera'} needs its calendar feed link. Disconnect and connect again.`);
+    return platform === 'canvas' ? fetchCanvasFeed(feedUrl, connectedAt) : fetchCourseraFeed(feedUrl, connectedAt);
 }
 
 /**

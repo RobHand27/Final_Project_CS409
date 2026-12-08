@@ -4,6 +4,7 @@ import { Connection } from '../models/Connection.ts';
 import { Course } from '../models/Course.ts';
 import { User } from '../models/User.ts';
 import { FeedError, normalizeCanvasFeedUrl } from '../services/canvasFeed.ts';
+import { normalizeCourseraFeedUrl } from '../services/courseraFeed.ts';
 import { fetchPlatformData, importPlatform, saveImport, supportedConnections } from '../services/sync.ts';
 
 const router = Router();
@@ -30,8 +31,7 @@ router.get('/connections', async (req: Request, res: Response) => {
     res.json(await Promise.all(connections.map((c) => connectionJson(userId, c.platform, c.connectedAt))));
 });
 
-// POST /api/connections/:platform { feedUrl? }: connects the platform and imports its assignments.
-// Canvas needs `feedUrl`, the student's Canvas calendar feed link.
+// POST /api/connections/:platform { feedUrl }: connects the platform and imports its assignments.
 router.post('/connections/:platform', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const platform = req.params.platform;
@@ -40,15 +40,16 @@ router.post('/connections/:platform', async (req: Request, res: Response) => {
         return;
     }
 
-    let feedUrl: string | null = null;
-    if (platform === 'canvas') {
-        feedUrl = normalizeCanvasFeedUrl(req.body?.feedUrl);
-        if (!feedUrl) {
-            res.status(400).json({
-                error: 'That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.',
-            });
-            return;
-        }
+    const feedUrl = platform === 'canvas'
+        ? normalizeCanvasFeedUrl(req.body?.feedUrl)
+        : normalizeCourseraFeedUrl(req.body?.feedUrl);
+    if (!feedUrl) {
+        res.status(400).json({
+            error: platform === 'canvas'
+                ? 'That doesn’t look like a Canvas calendar feed link. It should start with https://canvas.illinois.edu/feeds/calendars/ and end in .ics.'
+                : 'That doesn’t look like a Coursera calendar link. Use a Coursera learner-calendar or .ics URL.',
+        });
+        return;
     }
 
     // Reconnecting keeps the original connection date, so imported due dates and done states don't move
@@ -95,8 +96,7 @@ router.get('/sync', async (req: Request, res: Response) => {
     res.json({ syncedAt: user?.syncedAt?.toISOString() ?? null });
 });
 
-// POST /api/sync: re-imports every connected platform. A platform that can't be read (e.g. an
-// expired Canvas feed link) is skipped and logged, so it doesn't block the others.
+// POST /api/sync: re-imports every connected calendar feed. A feed that can't be read is skipped and logged.
 router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const connections = await supportedConnections(userId).select('+feedUrl').lean();
