@@ -18,6 +18,7 @@ export function LoginForm() {
   const login = useLogin();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const next = params.get('next');
   const {
     register,
     handleSubmit,
@@ -29,7 +30,7 @@ export function LoginForm() {
     const normalized = email.trim().toLowerCase();
     try {
       await login.mutateAsync({ email: normalized, password });
-      navigate(safeNext(params.get('next')), { replace: true });
+      navigate(safeNext(next), { replace: true });
     } catch (err) {
       if (isApiError(err, 403) && err.body.code === 'unverified') {
         navigate(`/verify?email=${encodeURIComponent(normalized)}&reason=unverified`);
@@ -44,6 +45,7 @@ export function LoginForm() {
   return (
     <Form noValidate onSubmit={handleSubmit(onSubmit)}>
       {params.get('verified') && !errors.root && <Alert variant="success">Your email is verified. Log in to continue.</Alert>}
+      {params.get('reset') === '1' && !errors.root && <Alert variant="success" role="status">Password reset. Log in with your new password.</Alert>}
       {errors.root && (
         <Alert variant="danger" role="alert">
           {errors.root.message}
@@ -74,6 +76,9 @@ export function LoginForm() {
             {errors.password.message}
           </Form.Control.Feedback>
         )}
+        <div className="mt-2 small text-end">
+          <Link to={`/forgot-password${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Forgot password?</Link>
+        </div>
       </Form.Group>
 
       <Button type="submit" className="w-100" size="lg" disabled={isSubmitting}>

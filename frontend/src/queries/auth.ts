@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isApiError } from '../api/client';
 import { authApi } from '../api/endpoints';
 import type { User } from '../api/types';
-import { queryKeys } from './keys';
+import { logoutMutationKey, queryKeys } from './keys';
 
 /** The signed-in user, or null when signed out. Errors other than 401 (e.g. server down) are thrown. */
 export function useMe() {
@@ -38,6 +38,14 @@ export function useResendCode() {
   return useMutation({ mutationFn: authApi.resendCode });
 }
 
+export function useForgotPassword() {
+  return useMutation({ mutationFn: authApi.forgotPassword });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: authApi.resetPassword, gcTime: 0 });
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
@@ -53,8 +61,9 @@ export function useLogin() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: logoutMutationKey,
     mutationFn: authApi.logout,
-    onSettled: () => {
+    onSuccess: () => {
       qc.clear();
       qc.setQueryData(queryKeys.me, null);
     },
