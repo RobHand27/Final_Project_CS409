@@ -131,9 +131,9 @@ export function CalendarPage() {
       <main className="page-body calendar-body">
         {noConnections && (
           <div className="alert alert-info d-flex flex-wrap align-items-center gap-2">
-            <span className="flex-grow-1">Canvas isn’t connected yet, so there’s nothing on your calendar.</span>
+            <span className="flex-grow-1">Canvas and Coursera aren’t connected yet, so there’s nothing on your calendar.</span>
             <Link to="/connections" className="btn btn-primary btn-sm">
-              Connect Canvas
+              Connect Canvas or Coursera
             </Link>
           </div>
         )}

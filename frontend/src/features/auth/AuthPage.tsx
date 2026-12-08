@@ -33,17 +33,17 @@ export function AuthIntro({ compact = false }: { compact?: boolean }) {
   return (
     <section className={`auth-intro ${compact ? 'auth-intro-compact' : ''}`}>
       <BrandMark size="lg" />
-      <h1 className="auth-headline">Every Canvas due date, on one calendar.</h1>
+      <h1 className="auth-headline">Every Canvas and Coursera due date, on one calendar.</h1>
       {!compact && (
         <>
           <ul className="auth-points d-none d-md-block">
-            <li>Connect Canvas once by pasting your calendar feed link.</li>
+            <li>Connect Canvas and Coursera once by pasting each one’s calendar link.</li>
             <li>See every due date in one place, and jump straight to the assignment.</li>
             <li>Get suggestions for which days to work on what.</li>
           </ul>
           <div className="auth-art d-none d-md-flex" aria-hidden="true">
             <div className="auth-art-sources">
-              {['CV'].map((abbr) => (
+              {['CV', 'CO'].map((abbr) => (
                 <div key={abbr} className="auth-art-list">
                   <span className="platform-badge">{abbr}</span>
                   <i />
