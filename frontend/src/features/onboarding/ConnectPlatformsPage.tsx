@@ -7,7 +7,7 @@ import { CONNECTABLE_PLATFORMS } from '../../lib/platforms';
 import { PlatformCard } from '../connections/PlatformCards';
 import { useConnectFlow } from '../connections/useConnectFlow';
 
-const STEPS = ['Create account', 'Connect Canvas', 'Your calendar'];
+const STEPS = ['Create account', 'Connect platforms', 'Your calendar'];
 
 function Stepper({ current }: { current: number }) {
   return (
@@ -31,7 +31,7 @@ function Stepper({ current }: { current: number }) {
 }
 
 export function ConnectPlatformsPage() {
-  useDocumentTitle('Connect Canvas');
+  useDocumentTitle('Connect platforms');
   const user = useCurrentUser();
   const navigate = useNavigate();
   const flow = useConnectFlow();
@@ -47,14 +47,14 @@ export function ConnectPlatformsPage() {
         <Stepper current={1} />
         <h1 className="h2 mt-4">Where are your assignments, {firstName}?</h1>
         <p className="lead-text">
-          Connect Canvas by pasting your Canvas calendar feed link; we’ll show you where to find it. Duely only reads assignment names, due
-          dates and descriptions. You can disconnect at any time.
+          Connect Canvas or Coursera by pasting a calendar link; we’ll show you where to find it. Duely only reads assignment names and due
+          dates. You can disconnect at any time.
         </p>
 
         {flow.connections.isPending ? (
           <FullPageSpinner label="Loading your connection…" />
         ) : flow.connections.isError ? (
-          <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your Canvas connection" />
+          <QueryError error={flow.connections.error} onRetry={() => flow.connections.refetch()} what="your connections" />
         ) : (
           <div className="platform-grid">
             {CONNECTABLE_PLATFORMS.map((p) => (

@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import type { Assignment, ConnectablePlatformId, PlanSettings, PlannedBlock } from '../api/types';
 import { suggestPlan } from '../lib/planner';
-import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl } from '../lib/platforms';
+import { CONNECTABLE_PLATFORMS, isCanvasFeedUrl, isCourseraFeedUrl } from '../lib/platforms';
 import { db } from './db';
 
 const isPlatform = (p: unknown): p is ConnectablePlatformId =>
@@ -42,11 +42,14 @@ export const domainHandlers: HttpHandler[] = [
     const { platform } = params;
     if (!isPlatform(platform)) return HttpResponse.json({ error: 'Unknown platform' }, { status: 404 });
     const body = (await request.json().catch(() => ({}))) as { feedUrl?: unknown };
-    if (typeof body.feedUrl !== 'string' || !isCanvasFeedUrl(body.feedUrl)) {
-      return HttpResponse.json({ error: 'That doesn’t look like a Canvas calendar feed link.' }, { status: 400 });
+    const validFeed = typeof body.feedUrl === 'string' && (
+      platform === 'canvas' ? isCanvasFeedUrl(body.feedUrl) : isCourseraFeedUrl(body.feedUrl)
+    );
+    if (!validFeed) {
+      return HttpResponse.json({ error: `That doesn’t look like a ${platform === 'canvas' ? 'Canvas' : 'Coursera'} calendar feed link.` }, { status: 400 });
     }
     await delay(1200);
-    if (!canvasFailedOnce) {
+    if (platform === 'canvas' && !canvasFailedOnce) {
       canvasFailedOnce = true;
       return HttpResponse.json({ error: 'Canvas did not respond (simulated by the mock API)' }, { status: 502 });
     }

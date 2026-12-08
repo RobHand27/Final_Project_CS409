@@ -38,9 +38,7 @@ export function PlatformCard({
             {connection.courses.length > 0 && <> from {connection.courses.map((c) => c.code).join(', ')}</>}.
           </>
         ) : (
-          <>
-            Paste your Canvas calendar feed link. Assignment names, due dates and descriptions. Read-only.
-          </>
+          <>Paste your {info.name} calendar link. Assignment names and due dates. Read-only.</>
         )}
       </p>
       <div className="platform-card-foot">

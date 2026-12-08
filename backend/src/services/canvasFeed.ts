@@ -89,7 +89,7 @@ export async function fetchCanvasFeed(feedUrl: string, anchor: Date): Promise<Pl
 
 // ---------- ICS parsing ----------
 
-interface IcsProperty {
+export interface IcsProperty {
     params: Record<string, string>;
     value: string;
 }
@@ -131,12 +131,12 @@ export function parseIcsEvents(text: string): IcsEvent[] {
     return events;
 }
 
-function unescapeText(value: string): string {
+export function unescapeText(value: string): string {
     return value.replace(/\\([nN,;\\])/g, (_, c: string) => (c === 'n' || c === 'N' ? '\n' : c));
 }
 
 /** Parses DTSTART/DTEND. All-day dates become 11:59 PM that day (server local time). */
-function parseIcsDate(prop: IcsProperty): Date | null {
+export function parseIcsDate(prop: IcsProperty): Date | null {
     const v = prop.value.trim();
     const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
     if (dateOnly || prop.params.VALUE === 'DATE') {
@@ -154,7 +154,7 @@ function parseIcsDate(prop: IcsProperty): Date | null {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
     return html
         .replace(/<(br|\/p|\/div|\/li)\s*\/?>/gi, '\n')
         .replace(/<[^>]*>/g, '')

@@ -19,7 +19,7 @@
     "typecheck": "tsc",
     "email:test": "tsx scripts/send-test-email.ts",
     "cleanup:demo": "tsx scripts/remove-demo-data.ts",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test src/services/*.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
