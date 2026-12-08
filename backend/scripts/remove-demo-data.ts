@@ -1,5 +1,5 @@
-// Removes data left over from the platforms Duely no longer supports (the PrairieLearn and
-// Gradescope demo imports, syllabus dates and syllabi). Canvas data and accounts are kept.
+// Removes data left over from platforms Duely no longer supports (anything other than Canvas and
+// Coursera, plus syllabus dates and syllabi). Canvas and Coursera data and accounts are kept.
 // Safe to run more than once. Uses the same database as the app (MONGODB_URI or the local one).
 // Usage: npm run cleanup:demo
 import dotenv from 'dotenv';
