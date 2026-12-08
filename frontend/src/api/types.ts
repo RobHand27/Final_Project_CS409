@@ -4,6 +4,19 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  /** False for accounts created before security questions existed; they're asked to set them up. */
+  hasSecurityQuestions: boolean;
+}
+
+/** A question users answer to reset a forgotten password. */
+export interface SecurityQuestion {
+  id: string;
+  text: string;
+}
+
+export interface SecurityAnswer {
+  questionId: string;
+  answer: string;
 }
 
 /** Calendar-feed platforms Duely reads directly. */

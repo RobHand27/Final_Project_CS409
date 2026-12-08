@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isApiError } from '../api/client';
 import { authApi } from '../api/endpoints';
 import type { User } from '../api/types';
@@ -20,22 +20,29 @@ export function useMe() {
   });
 }
 
-export function useSignup() {
-  return useMutation({ mutationFn: authApi.signup });
+/** Drop any data cached for a previous user before showing this one's */
+function signIn(qc: QueryClient, user: User) {
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+  qc.setQueryData(queryKeys.me, user);
 }
 
-export function useVerify() {
+/** Creates the account and signs the user in (there's no email verification step) */
+export function useSignup() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: authApi.signup, onSuccess: (user) => signIn(qc, user) });
+}
+
+/** The questions a user can choose from. They never change while the app is open. */
+export function useSecurityQuestions() {
+  return useQuery({ queryKey: queryKeys.securityQuestions, queryFn: authApi.securityQuestions, staleTime: Infinity });
+}
+
+export function useSetSecurityQuestions() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: authApi.verify,
-    onSuccess: (data) => {
-      if (data.user) qc.setQueryData(queryKeys.me, data.user);
-    },
+    mutationFn: authApi.setSecurityQuestions,
+    onSuccess: (user) => qc.setQueryData(queryKeys.me, user),
   });
-}
-
-export function useResendCode() {
-  return useMutation({ mutationFn: authApi.resendCode });
 }
 
 export function useForgotPassword() {
@@ -50,11 +57,7 @@ export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: authApi.login,
-    onSuccess: (user) => {
-      // Drop any data cached for a previous user before showing this one's
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
-      qc.setQueryData(queryKeys.me, user);
-    },
+    onSuccess: (user) => signIn(qc, user),
   });
 }
 

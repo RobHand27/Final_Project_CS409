@@ -1,10 +1,10 @@
 import { createBrowserRouter, Link, Navigate } from 'react-router';
 import { AppLayout } from './components/AppLayout';
-import { PublicOnly, RequireAuth } from './components/guards';
+import { PublicOnly, RequireAuth, SECURITY_QUESTIONS_PATH } from './components/guards';
 import { BrandMark } from './components/ui';
 import { AuthPage } from './features/auth/AuthPage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
-import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
+import { SecurityQuestionsSetupPage } from './features/auth/SecurityQuestionsSetupPage';
 import { CalendarPage } from './features/calendar/CalendarPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
 import { ConnectPlatformsPage } from './features/onboarding/ConnectPlatformsPage';
@@ -34,11 +34,11 @@ export const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
     ],
   },
-  { path: '/verify', element: <VerifyEmailPage /> },
   {
     element: <RequireAuth />,
     children: [
       { path: '/welcome/connect', element: <ConnectPlatformsPage /> },
+      { path: SECURITY_QUESTIONS_PATH, element: <SecurityQuestionsSetupPage /> },
       {
         element: <AppLayout />,
         children: [

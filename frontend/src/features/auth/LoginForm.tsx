@@ -32,9 +32,7 @@ export function LoginForm() {
       await login.mutateAsync({ email: normalized, password });
       navigate(safeNext(next), { replace: true });
     } catch (err) {
-      if (isApiError(err, 403) && err.body.code === 'unverified') {
-        navigate(`/verify?email=${encodeURIComponent(normalized)}&reason=unverified`);
-      } else if (isApiError(err, 401)) {
+      if (isApiError(err, 401)) {
         setError('root', { message: 'Incorrect email or password.' });
       } else {
         setError('root', { message: errorMessage(err) });
@@ -44,7 +42,6 @@ export function LoginForm() {
 
   return (
     <Form noValidate onSubmit={handleSubmit(onSubmit)}>
-      {params.get('verified') && !errors.root && <Alert variant="success">Your email is verified. Log in to continue.</Alert>}
       {params.get('reset') === '1' && !errors.root && <Alert variant="success" role="status">Password reset. Log in with your new password.</Alert>}
       {errors.root && (
         <Alert variant="danger" role="alert">

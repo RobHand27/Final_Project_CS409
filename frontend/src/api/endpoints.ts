@@ -8,19 +8,23 @@ import type {
   PlanSettings,
   PlanSuggestion,
   PlannedBlock,
+  SecurityAnswer,
+  SecurityQuestion,
   SyncState,
   User,
 } from './types';
 
 export const authApi = {
   me: () => api.get<{ user: User }>('/auth/me').then((r) => r.user),
-  signup: (input: { name: string; email: string; password: string }) =>
-    api.post<{ message: string }>('/auth/signup', input),
-  verify: (input: { email: string; code: string }) =>
-    api.post<{ message: string; user?: User }>('/auth/verify', input),
-  resendCode: (email: string) => api.post<{ message: string }>('/auth/resend-code', { email }),
-  forgotPassword: (email: string) => api.post<{ message: string }>('/auth/forgot-password', { email }),
-  resetPassword: (input: { email: string; code: string; password: string }) =>
+  signup: (input: { name: string; email: string; password: string; securityAnswers: SecurityAnswer[] }) =>
+    api.post<{ user: User }>('/auth/signup', input).then((r) => r.user),
+  securityQuestions: () => api.get<{ questions: SecurityQuestion[] }>('/auth/security-questions').then((r) => r.questions),
+  setSecurityQuestions: (input: { password: string; securityAnswers: SecurityAnswer[] }) =>
+    api.put<{ user: User }>('/auth/security-questions', input).then((r) => r.user),
+  /** The account's security questions (a stand-in set if the account doesn't exist). */
+  forgotPassword: (email: string) =>
+    api.post<{ questions: SecurityQuestion[] }>('/auth/forgot-password', { email }).then((r) => r.questions),
+  resetPassword: (input: { email: string; answers: SecurityAnswer[]; password: string }) =>
     api.post<{ message: string }>('/auth/reset-password', input),
   login: (input: { email: string; password: string }) =>
     api.post<{ user: User }>('/auth/login', input).then((r) => r.user),

@@ -9,7 +9,7 @@ import { RequireAuth } from './guards';
 import { ToastProvider } from './ToastProvider';
 import { Topbar } from './Topbar';
 
-const account = { id: '1', name: 'Test Student', email: 'student@example.test' };
+const account = { id: '1', name: 'Test Student', email: 'student@example.test', hasSecurityQuestions: true };
 
 function renderTopbar() {
   queryClient.setQueryData(queryKeys.me, account);

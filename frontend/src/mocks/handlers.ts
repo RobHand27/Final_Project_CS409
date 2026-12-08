@@ -95,10 +95,19 @@ export const domainHandlers: HttpHandler[] = [
 /* ---------------- optional mock auth (VITE_MOCK_AUTH=true) ---------------- */
 
 const AUTH_KEY = 'duely-mock-auth';
-export const MOCK_VERIFICATION_CODE = '123456';
+
+const MOCK_QUESTIONS = [
+  { id: 'first-pet', text: 'What was the name of your first pet?' },
+  { id: 'birth-city', text: 'In what city were you born?' },
+  { id: 'first-school', text: 'What was the name of your elementary school?' },
+  { id: 'first-job', text: 'What was your first job?' },
+  { id: 'favorite-book', text: 'What is your favorite book?' },
+];
+
+type MockAnswer = { questionId: string; answer: string };
 
 interface MockAuth {
-  users: Record<string, { name: string; password: string; verified: boolean }>;
+  users: Record<string, { name: string; password: string; securityAnswers?: MockAnswer[] }>;
   session: string | null;
 }
 
@@ -110,44 +119,71 @@ function readAuth(): MockAuth {
   }
 }
 const writeAuth = (a: MockAuth) => localStorage.setItem(AUTH_KEY, JSON.stringify(a));
-const userJson = (email: string, name: string) => ({ id: email, email, name });
+const normalize = (answer: string) => answer.trim().toLowerCase().replace(/\s+/g, ' ');
+const userJson = (email: string, user: MockAuth['users'][string]) => ({
+  id: email,
+  email,
+  name: user.name,
+  hasSecurityQuestions: (user.securityAnswers?.length ?? 0) === 3,
+});
 
 export const authHandlers: HttpHandler[] = [
   http.get('/api/auth/me', () => {
     const auth = readAuth();
     const user = auth.session ? auth.users[auth.session] : undefined;
-    return user ? HttpResponse.json({ user: userJson(auth.session!, user.name) }) : HttpResponse.json({ error: 'Not signed in' }, { status: 401 });
+    return user ? HttpResponse.json({ user: userJson(auth.session!, user) }) : HttpResponse.json({ error: 'Not signed in' }, { status: 401 });
   }),
+
+  http.get('/api/auth/security-questions', () => HttpResponse.json({ questions: MOCK_QUESTIONS })),
 
   http.post('/api/auth/signup', async ({ request }) => {
     await delay(500);
-    const { name, email, password } = (await request.json()) as { name: string; email: string; password: string };
+    const { name, email, password, securityAnswers } = (await request.json()) as {
+      name: string;
+      email: string;
+      password: string;
+      securityAnswers: MockAnswer[];
+    };
     const auth = readAuth();
     const key = email.trim().toLowerCase();
-    if (auth.users[key]?.verified) return HttpResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
-    auth.users[key] = { name, password, verified: false };
-    writeAuth(auth);
-    console.info(`[mock auth] verification code for ${key}: ${MOCK_VERIFICATION_CODE}`);
-    return HttpResponse.json({ message: 'Account created. Check your email for a verification code.' }, { status: 201 });
-  }),
-
-  http.post('/api/auth/verify', async ({ request }) => {
-    await delay(400);
-    const { email, code } = (await request.json()) as { email: string; code: string };
-    const auth = readAuth();
-    const key = email.trim().toLowerCase();
-    const user = auth.users[key];
-    if (user?.verified) return HttpResponse.json({ message: 'Email already verified' });
-    if (!user || code !== MOCK_VERIFICATION_CODE) return HttpResponse.json({ error: 'Invalid or expired verification code' }, { status: 400 });
-    user.verified = true;
+    if (auth.users[key]) return HttpResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+    auth.users[key] = { name, password, securityAnswers: securityAnswers.map((a) => ({ ...a, answer: normalize(a.answer) })) };
     auth.session = key;
     writeAuth(auth);
-    return HttpResponse.json({ message: 'Email verified', user: userJson(key, user.name) });
+    return HttpResponse.json({ user: userJson(key, auth.users[key]) }, { status: 201 });
   }),
 
-  http.post('/api/auth/resend-code', async () => {
+  http.put('/api/auth/security-questions', async ({ request }) => {
     await delay(400);
-    return HttpResponse.json({ message: 'If this email has a pending verification, a new code was sent.' });
+    const { password, securityAnswers } = (await request.json()) as { password: string; securityAnswers: MockAnswer[] };
+    const auth = readAuth();
+    const user = auth.session ? auth.users[auth.session] : undefined;
+    if (!user) return HttpResponse.json({ error: 'Not signed in' }, { status: 401 });
+    if (user.password !== password) return HttpResponse.json({ error: 'Incorrect password', code: 'wrong_password' }, { status: 400 });
+    user.securityAnswers = securityAnswers.map((a) => ({ ...a, answer: normalize(a.answer) }));
+    writeAuth(auth);
+    return HttpResponse.json({ user: userJson(auth.session!, user) });
+  }),
+
+  http.post('/api/auth/forgot-password', async ({ request }) => {
+    await delay(400);
+    const { email } = (await request.json()) as { email: string };
+    const user = readAuth().users[email.trim().toLowerCase()];
+    const ids = user?.securityAnswers?.map((a) => a.questionId) ?? MOCK_QUESTIONS.slice(0, 3).map((q) => q.id);
+    return HttpResponse.json({ questions: ids.map((id) => MOCK_QUESTIONS.find((q) => q.id === id) ?? { id, text: id }) });
+  }),
+
+  http.post('/api/auth/reset-password', async ({ request }) => {
+    await delay(500);
+    const { email, answers, password } = (await request.json()) as { email: string; answers: MockAnswer[]; password: string };
+    const auth = readAuth();
+    const user = auth.users[email.trim().toLowerCase()];
+    const correct = user?.securityAnswers?.every((stored) =>
+      answers.some((a) => a.questionId === stored.questionId && normalize(a.answer) === stored.answer));
+    if (!correct) return HttpResponse.json({ error: 'Those answers don’t match our records' }, { status: 400 });
+    user.password = password;
+    writeAuth(auth);
+    return HttpResponse.json({ message: 'Password reset. Log in with your new password.' });
   }),
 
   http.post('/api/auth/login', async ({ request }) => {
@@ -157,10 +193,9 @@ export const authHandlers: HttpHandler[] = [
     const key = email.trim().toLowerCase();
     const user = auth.users[key];
     if (!user || user.password !== password) return HttpResponse.json({ error: 'Incorrect email or password' }, { status: 401 });
-    if (!user.verified) return HttpResponse.json({ error: 'Verify your email before logging in', code: 'unverified' }, { status: 403 });
     auth.session = key;
     writeAuth(auth);
-    return HttpResponse.json({ user: userJson(key, user.name) });
+    return HttpResponse.json({ user: userJson(key, user) });
   }),
 
   http.post('/api/auth/logout', () => {

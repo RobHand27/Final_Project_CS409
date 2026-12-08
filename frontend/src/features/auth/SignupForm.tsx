@@ -7,6 +7,7 @@ import { errorMessage, isApiError } from '../../api/client';
 import { passwordRules } from '../../lib/passwordRules';
 import { useSignup } from '../../queries/auth';
 import { PasswordInput } from './PasswordField';
+import { SecurityQuestionsFields, emptySecurityAnswers, securityAnswersSchema } from './SecurityQuestionsFields';
 
 const schema = z
   .object({
@@ -19,6 +20,7 @@ const schema = z
       .refine((e) => e.toLowerCase().endsWith('@illinois.edu'), 'Use your @illinois.edu address.'),
     password: z.string().min(1, 'Choose a password.'),
     confirm: z.string().min(1, 'Type your password again.'),
+    securityAnswers: securityAnswersSchema,
   })
   .superRefine((v, ctx) => {
     if (!passwordRules(v.password, v.email).every((r) => r.ok)) {
@@ -29,22 +31,24 @@ const schema = z
     }
   });
 
-type SignupValues = z.infer<typeof schema>;
+type SignupInput = z.input<typeof schema>;
+type SignupValues = z.output<typeof schema>;
 
 export function SignupForm() {
   const signup = useSignup();
   const navigate = useNavigate();
+  const form = useForm<SignupInput, unknown, SignupValues>({
+    resolver: zodResolver(schema),
+    mode: 'onTouched',
+    defaultValues: { name: '', email: '', password: '', confirm: '', securityAnswers: emptySecurityAnswers() },
+  });
   const {
     register,
     handleSubmit,
     control,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<SignupValues>({
-    resolver: zodResolver(schema),
-    mode: 'onTouched',
-    defaultValues: { name: '', email: '', password: '', confirm: '' },
-  });
+  } = form;
 
   const [password, email] = useWatch({ control, name: ['password', 'email'] });
   const rules = passwordRules(password ?? '', email ?? '');
@@ -52,15 +56,18 @@ export function SignupForm() {
   const onSubmit = async (values: SignupValues) => {
     const normalizedEmail = values.email.trim().toLowerCase();
     try {
-      await signup.mutateAsync({ name: values.name.trim(), email: normalizedEmail, password: values.password });
-      navigate(`/verify?email=${encodeURIComponent(normalizedEmail)}`, { state: { codeSent: true } });
+      await signup.mutateAsync({
+        name: values.name.trim(),
+        email: normalizedEmail,
+        password: values.password,
+        securityAnswers: values.securityAnswers,
+      });
+      navigate('/welcome/connect', { replace: true });
     } catch (err) {
       if (isApiError(err, 409)) {
         setError('email', { message: 'An account with this email already exists.' });
       } else if (isApiError(err, 400) && err.body.requirements?.length) {
         setError('password', { message: `${err.body.requirements.join('. ')}.` });
-      } else if (isApiError(err, 429)) {
-        setError('root', { message: 'We sent you a code less than a minute ago. Check your inbox, or wait a moment and try again.' });
       } else {
         setError('root', { message: errorMessage(err) });
       }
@@ -72,12 +79,6 @@ export function SignupForm() {
       {errors.root && (
         <Alert variant="danger" role="alert">
           {errors.root.message}
-          {isApiError(signup.error, 429) && email && (
-            <>
-              {' '}
-              <Link to={`/verify?email=${encodeURIComponent(email.trim().toLowerCase())}`}>Enter your code</Link>
-            </>
-          )}
         </Alert>
       )}
 
@@ -148,11 +149,12 @@ export function SignupForm() {
         )}
       </Form.Group>
 
+      <SecurityQuestionsFields form={form} idPrefix="signup" />
+
       <Button type="submit" className="w-100" size="lg" disabled={isSubmitting}>
         {isSubmitting && <Spinner size="sm" className="me-2" aria-hidden="true" />}
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </Button>
-      <p className="small text-body-secondary mt-3 mb-0">We’ll email you a 6-digit code to confirm it’s you.</p>
     </Form>
   );
 }
