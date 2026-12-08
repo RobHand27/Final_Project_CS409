@@ -16,6 +16,11 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app: Express = express();
 
+// Behind proxies (Vercel rewrite + Render load balancer), trust that many hops so req.ip is the
+// real client and the login rate limit doesn't treat every user as the same proxy address.
+const trustProxy = process.env.TRUST_PROXY?.trim();
+if (trustProxy) app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+
 app.use(express.json());
 app.use(cookieParser());
 

@@ -1,0 +1,35 @@
+# Render Blueprint for the Duely API (backend/). The frontend is deployed separately on Vercel.
+services:
+  - type: web
+    name: duely-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    branch: main
+    # Deploy main only after the GitHub Actions checks (.github/workflows/ci.yml) pass
+    autoDeployTrigger: checksPass
+    # Skips devDependencies such as mongodb-memory-server (and its ~80 MB MongoDB download)
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Requests arrive through Vercel's rewrite and then Render's load balancer
+      - key: TRUST_PROXY
+        value: "2"
+      - key: JWT_SECRET
+        generateValue: true
+      # Values below are entered in the Render dashboard when the Blueprint is created
+      - key: MONGODB_URI
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
